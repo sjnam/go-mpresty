@@ -4,7 +4,7 @@
 
 @* Introduction.
 Some years ago I wrote mpresty, a small web application on OpenResty, which
-is nginx with LuaJIT inside. An author writes MetaPost or Graphviz source
+is nginx with LuaJIT inside. An author writes \MP/ or Graphviz source
 straight into an HTML page,
 $$\vbox{\halign{\.{#}\hfil\cr
 <metapost width="200">\cr
@@ -97,11 +97,11 @@ type Renderer struct {
 	Command func(cmd, fname string) []string
 }
 
-@ MetaPost needs to be told to write SVG, and under which name. The output
+@ \MP/ needs to be told to write SVG, and under which name. The output
 template \.{\%j.svg} names the file after the job, which is the source file's
 name without extension. In SVG mode \.{prologues:=3} converts the glyphs of
 the labels to path definitions at the top of the file, so the picture looks
-the same whatever fonts the browser has (see section~8.1 of the MetaPost
+the same whatever fonts the browser has (see section~8.1 of the \MP/
 manual). The Lua version appended \.{end} to every source, and so do I, but on
 a line of its own so that a source ending in a comment still terminates.
 @<Renderers@>=
@@ -487,7 +487,7 @@ if !hit {
 
 @ The download uses the goroutine's context, so a client who goes away stops
 it. Anything but \.{200 OK} is an error, and a source larger than four
-megabytes is cut short; nobody writes a MetaPost figure that long, and the
+megabytes is cut short; nobody writes a \MP/ figure that long, and the
 limit keeps a hostile URL from filling memory.
 @<Download |src| into |content|@>=
 var hreq *http.Request
@@ -559,7 +559,7 @@ func (p *Processor) svgPath(fname string) string {
 
 @ Isolation matters more here than it did in Lua. The original ran every
 engine in \.{images/} itself and cleaned up after it with
-\.{rm F.log F.mp*}. But MetaPost's helper \.{makempx}, which typesets the
+\.{rm F.log F.mp*}. But \MP/'s helper \.{makempx}, which typesets the
 \.{btex} labels, writes temporary files with fixed names, so two genuinely
 parallel runs in one directory would trample each other. Each run therefore
 gets a scratch directory of its own, removed when the run is over, and only
@@ -592,7 +592,7 @@ word of their own. A source may \.{input} a sibling: \.{benchmark.html}'s
 \.{bird.mp} inputs \.{courbes.mp}. The Lua version got that for free by
 running in the directory where the sources were; an isolated job needs a
 search path that includes the document root. \.{TEXINPUTS} is there for
-MetaPost's sake as well, because \.{btex} labels are typeset by \.{makempx},
+\MP/'s sake as well, because \.{btex} labels are typeset by \.{makempx},
 which runs plain \TeX\ and searches along it.
 
 When the engines run confined, the command is this very program, given the
@@ -638,7 +638,7 @@ func (p *Processor) inputs(dir string) string {
 	return strings.Join([]string{dir, sub, ""}, sep)
 }
 
-@ The diagnostic will be shown on the page, so it should be short. MetaPost and
+@ The diagnostic will be shown on the page, so it should be short. \MP/ and
 \TeX\ report the actual error at the end of a long log, so I keep the last
 thirty lines. Some engines say nothing on their output streams and write
 everything to a log file, which is then the better source.
@@ -664,21 +664,21 @@ if _, err := os.Stat(svg); err != nil {
 return nil, os.Rename(svg, p.svgPath(fname))
 
 @* Confining the engines.
-\TeX\ and MetaPost read files, and the source they are given decides which.
+\TeX\ and \MP/ read files, and the source they are given decides which.
 That is harmless on a page the site's author wrote, but the preview runs code
 posted by anyone, and on 25 November 2026 I found that it could read any file
 the server can. A posted
 $$\hbox{\.{input /etc/passwd;}}$$
-makes MetaPost read the file as source, choke on it, and report the offending
+makes \MP/ read the file as source, choke on it, and report the offending
 line in the log that comes back in red. \.{readfrom} reads a file line by line
 into strings, and \.{errmessage} prints them; and \.{/proc/self/environ}
 holds the engine's environment, which is the server's environment, secrets
 and all.
 
 kpathsea has a knob for this, \.{openin\_any=p}, the reading twin of the
-\.{openout\_any=p} the engines already get. I tried it, and MetaPost ignores
+\.{openout\_any=p} the engines already get. I tried it, and \MP/ ignores
 it: absolute names, \.{..}, \.{readfrom}, everything still read the secret.
-MetaPost does consult \.{openout\_any} before it writes, so writing outside
+\MP/ does consult \.{openout\_any} before it writes, so writing outside
 the job directory was never open. Reading had to be closed some other way, and
 filtering the source is hopeless in a language with \.{scantokens} and string
 concatenation. The operating system must do it.
@@ -845,7 +845,7 @@ if errno != 0 {
 
 @ The places every engine may read are the system's programs and libraries,
 \TeX's trees, its configuration and generated files, and the fonts with
-Graphviz's configuration. I found the list by running MetaPost, with \.{btex}
+Graphviz's configuration. I found the list by running \MP/, with \.{btex}
 labels and an \.{input} of a sibling, and \.{dot} and \.{neato}, confined in
 the Docker image, and it is generous on purpose: a \TeX\ Live installed by hand
 lives under \.{/usr/local} or \.{/opt}. \.{/etc} as a whole is not on it, nor
@@ -904,7 +904,7 @@ update(doc, node, uri, content)
 \.{GTANGLE} writes the tests to \.{render\_test.go}. Most of them use a fake
 engine that needs no \TeX\ installation: its ``command'' is \.{cp}, which
 copies the source file to the SVG the pipeline expects. So the tests exercise
-the plumbing, not MetaPost, and the SVG they find is the very text the engine
+the plumbing, not \MP/, and the SVG they find is the very text the engine
 was given, preamble and postamble included.
 @(render_test.go@>=
 package render
@@ -1231,7 +1231,7 @@ func requireCommand(t *testing.T, name string) {
 	}
 }
 
-@ MetaPost, end to end, with the characters the gumbo-based original lost: a
+@ \MP/, end to end, with the characters the gumbo-based original lost: a
 \.{<} in a comparison and an \.{\&} joining two strings.
 @(render_test.go@>=
 func TestMetaPostEndToEnd(t *testing.T) {
@@ -1251,10 +1251,10 @@ endfig;
 	if err != nil {
 		t.Fatal(err)
 	}
-	@<Process |doc| and check that it became one MetaPost SVG@>
+	@<Process |doc| and check that it became one \MP/ SVG@>
 }
 
-@ @<Process |doc| and check that it became one MetaPost SVG@>=
+@ @<Process |doc| and check that it became one \MP/ SVG@>=
 if err := p.Process(context.Background(), doc, Request{BaseURI: "/p.html"}); err != nil {
 	t.Fatal(err)
 }

@@ -304,7 +304,7 @@ thing the port gives up: changing a rewrite now means recompiling. Embedding
 a Lua interpreter would bring the old flexibility back, if it ever seems worth
 the dependency.
 
-\.{exemples.html} is a gallery for learning MetaPost, so each example shows
+\.{exemples.html} is a gallery for learning \MP/, so each example shows
 its source, the picture it makes, and a rule to separate it from the next.
 The graphics element becomes a paragraph holding those three.
 @<Functions@>=
@@ -322,7 +322,7 @@ func ExemplesUpdateNode(doc, node *htmldoc.Node, uri, content string) {
 	node.AppendChild(htmldoc.CreateElement("hr"))
 }
 
-@ \.{updatenode.html} shows that the rewrite can differ by tag: its MetaPost
+@ \.{updatenode.html} shows that the rewrite can differ by tag: its \MP/
 figures get the gallery treatment, and everything else the default.
 @<Types and variables@>=
 // UpdateNodeByTag is the per-tag table /updatenode.html uses.

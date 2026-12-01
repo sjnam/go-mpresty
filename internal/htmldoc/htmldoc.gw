@@ -15,11 +15,11 @@ the server need on top of it, so that neither of them has to import
 
 It also solves a problem that gumbo never did, and that is the main reason it
 deserves a document of its own. An HTML5 tokenizer reads \.{<} followed by a
-letter as the start of a tag, so the MetaPost line
+letter as the start of a tag, so the \MP/ line
 $$\hbox{\.{if a<b: draw z1--z2; fi}}$$
 inside a \.{<metapost>} element loses everything from the \.{<} onward. The
 original mpresty inherited that from gumbo, and an author who compared two
-variables in a figure got a mysterious MetaPost error about an incomplete
+variables in a figure got a mysterious \MP/ error about an incomplete
 |if|. The part on parsing below tells how the bodies of graphics elements
 now reach the engine byte for byte.
 
@@ -73,7 +73,7 @@ so neither the tokenizer nor the entity decoder can alter it on its way
 through the parser.
 
 A consequence is that entities inside a graphics element are no longer
-decoded, so a MetaPost author writes \.{\&}, not \.{\&amp;}. That is what an
+decoded, so a \MP/ author writes \.{\&}, not \.{\&amp;}. That is what an
 author would expect of source code anyway, and it is what the \.{<script>}
 analogy predicts.
 @<Functions@>=
@@ -302,7 +302,7 @@ func RemoveAttr(n *Node, key string) {
 reason the package exists. Each case is a fragment that broke the
 gumbo-based original, together with the text the \.{<metapost>} element
 must come back with: a comparison, a string containing \.{<}, an ampersand
-both bare and as an entity, MetaPost's inequality \.{<>}, and a body spread
+both bare and as an entity, \MP/'s inequality \.{<>}, and a body spread
 over several lines.
 @(htmldoc_test.go@>=
 package htmldoc

@@ -1,8 +1,14 @@
-% The @@s directives shared by every web in mpresty: each one tells gweave
-% to set an imported type in bold, as it sets the types a web declares.
-% A web reads this file with @@i ../../types.gw at the top of its limbo.
-% Qualified names make gweave bold only pkg.Name used as a type, and
-% never a field or method that happens to share the name.
+% The limbo shared by every web in mpresty, read with @@i ../../types.gw
+% at the top of each web's own limbo.
+
+% \MP/ sets the name MetaPost in Knuth's logo font, as \GO/ sets Go.
+\font\tenlogo=logo10
+\def\MP/{{\tenlogo META}\-{\tenlogo POST}}
+
+% The @@s directives: each one tells gweave to set an imported type in
+% bold, as it sets the types a web declares. Qualified names make gweave
+% bold only pkg.Name used as a type, and never a field or method that
+% happens to share the name.
 
 @s bytes.Buffer int
 @s cache.Cache int
