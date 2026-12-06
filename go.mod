@@ -8,6 +8,6 @@ require (
 	golang.org/x/sys v0.47.0
 )
 
-require github.com/sjnam/gweb v0.11.0 // indirect
+require github.com/sjnam/gweb v0.11.1 // indirect
 
 tool github.com/sjnam/gweb/cmd/gtangle
