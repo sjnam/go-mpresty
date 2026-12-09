@@ -38,8 +38,6 @@ whole server.
 
 @ The skeleton of the package.
 @c
-// Package render turns graphics source embedded in an HTML document
-// into SVG images.
 package render
 
 import (
@@ -80,20 +78,19 @@ around the author's source. The Lua original built the command line as a
 string and handed it to a shell, with the \.{cmd} attribute of the element
 pasted in. Here |Command| returns an argument vector that runs without a shell,
 so whatever an author writes in \.{cmd} reaches the engine as one harmless
-word; and the list |Commands| bounds even that.
+word; and the list |Commands| bounds even that. The processor calls
+|Command| inside a job directory that already holds the source, named
+\.{fname} plus the extension |Ext|, and the command must leave \.{fname.svg}
+there.
 @<Renderers@>=
-// Renderer describes one graphics engine. Every field is read-only once
-// the Renderer is registered, so a single value is shared safely.
 type Renderer struct {
-	Tag       string   // custom element name, e.g. "metapost"
-	Ext       string   // source file extension, e.g. "mp"
-	Cmd       string   // default command
-	Commands  []string // commands a cmd attribute may select
+	Tag       string
+	Ext       string
+	Cmd       string
+	Commands  []string
 	Preamble  string
 	Postamble string
 
-	// Command returns the argv to run inside a job directory that already
-	// holds fname.Ext. It must leave fname.svg there.
 	Command func(cmd, fname string) []string
 }
 
@@ -105,7 +102,6 @@ the same whatever fonts the browser has (see section~8.1 of the \MP/
 manual). The Lua version appended \.{end} to every source, and so do I, but on
 a line of its own so that a source ending in a comment still terminates.
 @<Renderers@>=
-// MetaPost renders metapost elements and .mp sources.
 var MetaPost = &Renderer{
 	Tag:      "metapost",
 	Ext:      "mp",
@@ -121,7 +117,6 @@ var MetaPost = &Renderer{
 @ Graphviz is simpler: every layout engine in the family takes the same
 options, so an author may pick any of them with \.{cmd}.
 @<Renderers@>=
-// Graphviz renders graphviz elements and .gv sources.
 var Graphviz = &Renderer{
 	Tag: "graphviz",
 	Ext: "gv",
@@ -142,13 +137,11 @@ The convention was that |fn_update_node| might be a single function or a table
 of functions keyed by tag name. In \GO/ the function is an |UpdateNodeFunc|,
 and |Updaters| holds both forms at once. The arguments are the document, the
 element that carried the source, the URI of the SVG, and the graphics source
-itself.
+itself. For a given tag the entry of |ByTag| wins; failing that, |Default|;
+failing both, |DefaultUpdateNode| below.
 @<Updaters@>=
-// UpdateNodeFunc rewrites one graphics node once its image is ready.
 type UpdateNodeFunc func(doc, node *htmldoc.Node, uri, content string)
 
-// Updaters selects an UpdateNodeFunc per tag: an entry of ByTag if there
-// is one, else Default, else DefaultUpdateNode.
 type Updaters struct {
 	Default UpdateNodeFunc
 	ByTag   map[string]UpdateNodeFunc
@@ -158,7 +151,6 @@ type Updaters struct {
 \.{<img>}, keeps whatever attributes the author gave it, and gets a width of
 300 pixels unless the author gave one.
 @<Functions@>=
-// DefaultUpdateNode replaces the node with an img pointing at the SVG.
 func DefaultUpdateNode(doc, node *htmldoc.Node, uri, content string) {
 	htmldoc.Rename(node, "img")
 	htmldoc.SetAttr(node, "src", uri)
@@ -170,18 +162,21 @@ func DefaultUpdateNode(doc, node *htmldoc.Node, uri, content string) {
 @* The processor.
 A |Processor| is configured once, from |Options|, and then renders any number
 of documents, concurrently. Every option has a sensible default, so the zero
-|Options| with only |Root| filled in is a working configuration.
+|Options| with only |Root| filled in is a working configuration. The sources
+are read under |Root|, and the rendered SVGs go to |WorkDir|, relative to it.
+|Timeout| is the wall-clock budget of one engine run, and |MaxJobs| the
+number of runs at once. |Cache| and |Client| keep and fetch the remote
+sources, and |Confine| confines the engines' file reads, on Linux only.
 @<The processor@>=
-// Options configures a Processor.
 type Options struct {
-	Root      string        // document root; sources are read under it
-	WorkDir   string        // rendered SVGs, relative to Root
-	Timeout   time.Duration // wall clock budget for one engine run
-	MaxJobs   int           // concurrent engine runs
-	Cache     *cache.Cache  // caches remote sources
-	Client    *http.Client  // fetches remote sources
-	Renderers []*Renderer   // the engines
-	Confine   bool          // confine the engines' file reads (Linux)
+	Root      string
+	WorkDir   string
+	Timeout   time.Duration
+	MaxJobs   int
+	Cache     *cache.Cache
+	Client    *http.Client
+	Renderers []*Renderer
+	Confine   bool
 	Logger    *slog.Logger
 }
 
@@ -189,8 +184,6 @@ type Options struct {
 by extension for the \.{<img>} form. The |singleflight.Group| makes identical
 concurrent renders collapse into one engine run; more of it later.
 @<The processor@>=
-// Processor renders every graphics node in a document. It is safe for
-// concurrent use and holds no per-request state.
 type Processor struct {
 	root    string
 	workDir string
@@ -204,13 +197,12 @@ type Processor struct {
 	byTag map[string]*Renderer
 	byExt map[string]*Renderer
 	group singleflight.Group
-	self  string // this executable, when the engines run confined
+	self  string
 }
 
 @ The constructor fills in the defaults, builds the processor, and makes sure
 the directory where the engines will work exists.
 @<Functions@>=
-// New prepares a Processor, creating the work directory if needed.
 func New(opts Options) (*Processor, error) {
 	root, err := filepath.Abs(opts.Root)
 	if err != nil {
@@ -289,8 +281,6 @@ for _, r := range opts.Renderers {
 source, so that it can shield their bodies. Those are exactly the tags of the
 registered renderers.
 @<Functions@>=
-// RawTags lists the element names whose bodies must reach the engine
-// verbatim. Pass them to htmldoc.Parse.
 func (p *Processor) RawTags() []string {
 	tags := make([]string, 0, len(p.byTag))
 	for tag := range p.byTag {
@@ -301,16 +291,12 @@ func (p *Processor) RawTags() []string {
 
 @ What varies from one page to the next is gathered in a |Request|. The flag
 |NoCache| is the old \.{?debug} query, which made the Lua version render
-everything afresh.
+everything afresh. |BaseURI| is the URI of the page being rendered; a
+relative \.{src} attribute resolves against its directory.
 @<The processor@>=
-// Request carries everything that varies from one page render to the next.
 type Request struct {
-	// BaseURI is the URI of the page being rendered; relative src
-	// attributes resolve against its directory.
-	BaseURI string
-	// NoCache renders every node afresh.
-	NoCache bool
-	// Updaters chooses how each rendered node is rewritten.
+	BaseURI  string
+	NoCache  bool
 	Updaters Updaters
 }
 
@@ -324,9 +310,6 @@ worth reading. So the goroutines report only one kind of error to the group:
 cancellation, when the client has gone away and there is no page to finish.
 The |errgroup| then cancels the rest.
 @<Functions@>=
-// Process renders every graphics node in doc, in parallel, and rewrites
-// it in place. A node that fails to render shows its error instead; only
-// cancellation is reported as an error.
 func (p *Processor) Process(ctx context.Context, doc *htmldoc.Node, req Request) error {
 	@<Collect the |jobs| in |doc|@>
 	if len(jobs) == 0 {
@@ -455,8 +438,6 @@ starts with a slash therefore cannot escape. A relative one is rooted by
 Still, I check the result instead of trusting that argument: a test calls
 |resolve| with an empty |base| precisely to see the check refuse.
 @<Functions@>=
-// resolve maps a document-relative or absolute URI to a path inside the
-// document root, refusing anything that would escape it.
 func (p *Processor) resolve(uri, base string) (string, error) {
 	if !strings.HasPrefix(uri, "/") {
 		uri = base + uri
@@ -547,7 +528,6 @@ if !useCache || !p.rendered(fname) {
 
 @ Two little functions name the file and ask whether it exists.
 @<Functions@>=
-// rendered reports whether the SVG for this name is already on disk.
 func (p *Processor) rendered(fname string) bool {
 	_, err := os.Stat(p.svgPath(fname))
 	return err == nil
@@ -631,7 +611,6 @@ the document root and everything below it (a doubled separator asks kpathsea
 to search recursively), then, by an empty element, whatever the installation
 provides.
 @<Functions@>=
-// inputs is the kpathsea search path for a job.
 func (p *Processor) inputs(dir string) string {
 	sep := string(filepath.ListSeparator)
 	sub := p.root + string(filepath.Separator) + string(filepath.Separator)
@@ -714,9 +693,6 @@ Called with no engine at all, the copy is a probe, which the processor sends
 out once at startup: it confines itself and then tries to list the directories
 it was promised. If that works, so will the engines.
 @<Functions@>=
-// RunConfined must be the first thing main does. In a process a Processor
-// started to run an engine, it confines file reads and execs the engine;
-// anywhere else it returns at once.
 func RunConfined() {
 	spec, ok := os.LookupEnv(confineEnv)
 	if !ok {

@@ -19,8 +19,6 @@ In the Lua original all this wiring was nginx's configuration file.
 
 @ The program is short enough to read straight through.
 @c
-// Command mpresty serves a document root, turning MetaPost and Graphviz
-// source embedded in its HTML pages into SVG images.
 package main
 
 import (

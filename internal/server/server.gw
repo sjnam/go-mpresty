@@ -23,7 +23,6 @@ $$\vbox{\halign{\.{#}\hfil\quad&#\hfil\cr
 
 @ The skeleton of the package.
 @c
-// Package server exposes the rendering pipeline over HTTP.
 package server
 
 import (
@@ -50,8 +49,6 @@ import (
 the names of the graphics elements, which the parser needs. For files that
 are not pages it keeps a standard file server over the same root.
 @<Types and variables@>=
-// Server serves a document root, rendering graphics in HTML pages on the
-// way out and passing everything else through as a static file.
 type Server struct {
 	root    string
 	proc    *render.Processor
@@ -61,7 +58,6 @@ type Server struct {
 }
 
 @ @<Functions@>=
-// New builds a Server over the given document root.
 func New(root string, proc *render.Processor, log *slog.Logger) (*Server, error) {
 	abs, err := filepath.Abs(root)
 	if err != nil {
@@ -86,7 +82,6 @@ Lua each of them was a separate file next to the configuration
 (\.{exemples.lua}, \.{upnode.lua}), here each is a function value. The two
 that do more get sections of their own.
 @<Functions@>=
-// Handler returns the routing table.
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	@<Route \.{/benchmark.html}@>
@@ -101,8 +96,6 @@ func (s *Server) Handler() http.Handler {
 means the directory's \.{index.html}. Anything that is not HTML goes to the
 static file server.
 @<Functions@>=
-// page renders an HTML document with the given updaters, and serves
-// anything else as a static file.
 func (s *Server) page(up render.Updaters) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		uri := r.URL.Path
@@ -157,7 +150,6 @@ w.Write(out)
 context goes to the processor, so the engines stop working on a page as soon
 as its client hangs up.
 @<Functions@>=
-// render renders and serializes one document.
 func (s *Server) render(r *http.Request, doc *htmldoc.Node, uri string, up render.Updaters) ([]byte, error) {
 	req := render.Request{
 		BaseURI:  uri,
@@ -212,7 +204,6 @@ mux.HandleFunc("GET /benchmark.html", func(w http.ResponseWriter, r *http.Reques
 @ A handler that never calls |WriteHeader| succeeded implicitly, which is why
 a status of zero counts as success above.
 @<Types and variables@>=
-// recorder notes the status so benchmark only appends to successful pages.
 type recorder struct {
 	http.ResponseWriter
 	status int
@@ -308,7 +299,6 @@ the dependency.
 its source, the picture it makes, and a rule to separate it from the next.
 The graphics element becomes a paragraph holding those three.
 @<Functions@>=
-// ExemplesUpdateNode shows the source above the image.
 func ExemplesUpdateNode(doc, node *htmldoc.Node, uri, content string) {
 	htmldoc.Rename(node, "p")
 	htmldoc.RemoveAttr(node, "width")
@@ -325,7 +315,6 @@ func ExemplesUpdateNode(doc, node *htmldoc.Node, uri, content string) {
 @ \.{updatenode.html} shows that the rewrite can differ by tag: its \MP/
 figures get the gallery treatment, and everything else the default.
 @<Types and variables@>=
-// UpdateNodeByTag is the per-tag table /updatenode.html uses.
 var UpdateNodeByTag = map[string]render.UpdateNodeFunc{
 	"metapost": ExemplesUpdateNode,
 }

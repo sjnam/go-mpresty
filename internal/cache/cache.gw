@@ -22,7 +22,6 @@ it.
 @ The whole package fits in one file. Its skeleton lists the parts in the
 order I explain them.
 @c
-// Package cache is the LRU cache mpresty keeps remote graphics sources in.
 package cache
 
 import (
@@ -45,7 +44,6 @@ Each list element carries an |entry|, which remembers its own key as well as
 its value. The key looks redundant, since the map already knows it, but
 eviction starts from the list and must then find its way back into the map.
 @<The cache type@>=
-// DefaultCapacity is the number of entries kept before eviction.
 const DefaultCapacity = 4096
 
 type entry struct {
@@ -58,7 +56,6 @@ protects all three. Every method takes the mutex for its whole body; the
 work done under it is a map lookup and a few pointer swaps, far too little
 to be worth anything finer.
 @<The cache type@>=
-// Cache is a safe-for-concurrent-use LRU of strings.
 type Cache struct {
 	mu    sync.Mutex
 	cap   int
@@ -70,8 +67,6 @@ type Cache struct {
 command line say \.{-cache 0} to mean ``whatever is sensible,'' and lets the
 renderer call |New(0)| when nobody gave it a cache at all.
 @<Functions@>=
-// New returns a cache holding at most capacity entries. A capacity of zero
-// or less means DefaultCapacity.
 func New(capacity int) *Cache {
 	if capacity <= 0 {
 		capacity = DefaultCapacity
@@ -87,7 +82,6 @@ func New(capacity int) *Cache {
 That is why |Get| needs the full mutex and not merely a read lock: in an LRU
 cache even reading writes.
 @<Functions@>=
-// Get returns the value stored under key, if any.
 func (c *Cache) Get(key string) (string, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -106,7 +100,6 @@ the cache over its capacity by one entry at most; I wrote it as a loop
 because then the invariant $|ll.Len()|\le|cap|$ is evident from this
 section alone.
 @<Functions@>=
-// Set stores a value, evicting the least recently used entry if full.
 func (c *Cache) Set(key, val string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -126,7 +119,6 @@ func (c *Cache) Set(key, val string) {
 
 @ The size is reported for the tests' sake.
 @<Functions@>=
-// Len reports how many entries are held.
 func (c *Cache) Len() int {
 	c.mu.Lock()
 	defer c.mu.Unlock()
