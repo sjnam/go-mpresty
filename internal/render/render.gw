@@ -470,6 +470,9 @@ if !hit {
 it. Anything but \.{200 OK} is an error, and a source larger than four
 megabytes is cut short; nobody writes a \MP/ figure that long, and the
 limit keeps a hostile URL from filling memory.
+
+@d http.StatusOK
+
 @<Download |src| into |content|@>=
 var hreq *http.Request
 var res *http.Response
@@ -763,6 +766,10 @@ beneath some directory. The ruleset is filled with rules, the thread promises
 never to gain privileges again (Landlock insists), and then the ruleset is
 applied. The package \.{golang.org/x/sys/unix} has the constants and
 structures, so no library is needed for three system calls.
+
+@d unix.LANDLOCK_ACCESS_FS_READ_FILE unix.LANDLOCK_ACCESS_FS_READ_DIR
+unix.SYS_LANDLOCK_CREATE_RULESET unix.PR_SET_NO_NEW_PRIVS unix.SYS_LANDLOCK_RESTRICT_SELF
+
 @(confine_linux.go@>=
 //go:build linux
 
@@ -801,6 +808,11 @@ func confine(readable []string) error {
 @ A rule is anchored to an open file descriptor, so a place that does not
 exist on this system is simply skipped. A rule for a single file may grant only
 the rights that make sense for a file; listing it is not one of them.
+
+@d unix.O_PATH unix.O_CLOEXEC unix.S_IFMT unix.S_IFDIR unix.LANDLOCK_ACCESS_FS_READ_FILE
+unix.LANDLOCK_RULE_PATH_BENEATH unix.SYS_LANDLOCK_ADD_RULE
+@s unix.Stat_t int
+
 @<Let the engine read beneath |name|, if it exists@>=
 f, err := unix.Open(name, unix.O_PATH|unix.O_CLOEXEC, 0)
 if err != nil {
@@ -844,7 +856,7 @@ package render
 
 import "errors"
 
-func confine(readable []string) error {
+func confine(_ []string) error {
 	return errors.New("confining file reads needs Landlock, which only Linux has")
 }
 
@@ -1164,7 +1176,7 @@ func TestConcurrentNodes(t *testing.T) {
 	p := newProcessor(t, t.TempDir())
 	var b strings.Builder
 	for i := range 40 {
-		b.WriteString("<fake>n" + strconv.Itoa(i) + "</fake>")
+		b.WriteString("<fake>n");b.WriteString(strconv.Itoa(i));b.WriteString("</fake>")
 	}
 	doc := process(t, p, b.String(), Request{})
 	if n := len(htmldoc.Elements(doc, "img")); n != 40 {

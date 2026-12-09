@@ -39,5 +39,8 @@
 @s sync.Mutex int
 @s sync.WaitGroup int
 @s testing.T int
+@s testing.M int
 @s time.Duration int
+@s unix.LandlockPathBeneathAttr int
+@s unix.LandlockRulesetAttr int
 @s url.Values int
