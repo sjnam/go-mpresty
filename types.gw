@@ -5,6 +5,12 @@
 \font\tenlogo=logo10
 \def\MP/{{\tenlogo META}\-{\tenlogo POST}}
 
+% \TikZ/ in its own spelling, with the k in italics; \LaTeX\ as plain TeX
+% has never defined it, after the logo in latex.ltx.
+\def\TikZ/{Ti{\it k\/}Z}
+\def\LaTeX{L\kern-.36em{\setbox0\hbox{T}\vbox to\ht0{\hbox{\sevenrm A}\vss}}%
+  \kern-.15em\TeX}
+
 % The @@s directives: each one tells gweave to set an imported type in
 % bold, as it sets the types a web declares. Qualified names make gweave
 % bold only pkg.Name used as a type, and never a field or method that

@@ -14,16 +14,21 @@ FROM ubuntu:resolute
 
 LABEL maintainer="Soojin Nam <jsunam@gmail.com>"
 
-# The graphics engines, from Ubuntu 26.04 LTS: MetaPost from TeX Live 2025 and
-# Graphviz 14. No LaTeX: btex labels are typeset by the plain eTeX that
-# texlive-metapost already carries, so the samples say `%&plain` where they
-# once said `%&latex`.
+# The graphics engines, from Ubuntu 26.04 LTS: MetaPost from TeX Live 2025,
+# Graphviz 14, and LaTeX with TikZ. The btex labels of MetaPost are typeset by
+# the plain eTeX that texlive-metapost already carries, so the samples say
+# `%&plain` where they once said `%&latex`; LaTeX is there for TikZ alone.
 #
 # Graphviz 14 ships only dot in the graphviz package; neato, fdp, sfdp, twopi
 # and circo live in the neato-layout plugin, which nothing depends on.
+#
+# TikZ needs texlive-pictures (which brings pgfplots as well) and dvisvgm,
+# which Ubuntu packages on its own. Korean labels under dvilualatex would
+# also need texlive-lang-korean, which is large and left out.
 RUN apt-get update \
     && DEBIAN_FRONTEND=noninteractive apt-get --no-install-recommends -y install \
        texlive-metapost \
+       texlive-latex-base texlive-pictures dvisvgm \
        graphviz libgvplugin-neato-layout8 ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 

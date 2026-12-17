@@ -21,6 +21,7 @@
       <form action="/preview.gxn" method="post" target="preview">
         <input type="radio" name="gx" value="metapost" checked="checked" /> metapost
         &nbsp;&nbsp;<input type="radio" name="gx" value="graphviz"/> graphviz
+        &nbsp;&nbsp;<input type="radio" name="gx" value="tikz"/> tikz
         <select name="cmd">
           <option value="" selected="selected">select</option>
           <option value="dot">dot</option>
@@ -29,6 +30,7 @@
           <option value="sfdp">sfdp</option>
           <option value="twopi">twopi</option>
           <option value="circo">circo</option>
+          <option value="dvilualatex">dvilualatex</option>
         </select>
         <br/>
         <textarea name="code" cols="65" rows="35"></textarea>

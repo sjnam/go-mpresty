@@ -73,25 +73,30 @@ import (
 
 @* Renderers.
 A |Renderer| describes one graphics engine: the element it claims, the
-extension of its source files, the command that runs it, and the text to wrap
-around the author's source. The Lua original built the command line as a
+extension of its source files, the command that runs it, and how to dress the
+author's source for the engine. The Lua original built the command line as a
 string and handed it to a shell, with the \.{cmd} attribute of the element
-pasted in. Here |Command| returns an argument vector that runs without a shell,
+pasted in. Here |Command| returns argument vectors that run without a shell,
 so whatever an author writes in \.{cmd} reaches the engine as one harmless
-word; and the list |Commands| bounds even that. The processor calls
-|Command| inside a job directory that already holds the source, named
-\.{fname} plus the extension |Ext|, and the command must leave \.{fname.svg}
-there.
+word; and the list |Commands| bounds even that. The processor runs the
+vectors one after another inside a job directory that already holds the
+source, named \.{fname} plus the extension |Ext|, stops at the first that
+fails, and expects the last to leave \.{fname.svg} there. \MP/ and Graphviz
+need only one; \TikZ/ needs two.
+
+|Wrap| turns the author's source into the text the engine reads. Until
+December 2026 that was a fixed preamble and postamble around the source, which
+is all \MP/ needs; \TikZ/ needs to look at the source first. A renderer
+without |Wrap| hands the source over as it is.
 @<Renderers@>=
 type Renderer struct {
-	Tag       string
-	Ext       string
-	Cmd       string
-	Commands  []string
-	Preamble  string
-	Postamble string
+	Tag      string
+	Ext      string
+	Cmd      string
+	Commands []string
 
-	Command func(cmd, fname string) []string
+	Wrap    func(source string) string
+	Command func(cmd, fname string) [][]string
 }
 
 @ \MP/ needs to be told to write SVG, and under which name. The output
@@ -107,10 +112,12 @@ var MetaPost = &Renderer{
 	Ext:      "mp",
 	Cmd:      "mpost",
 	Commands: []string{"mpost", "mpost-lua"},
-	Preamble: "prologues:=3;\noutputtemplate:=\"%j.svg\";\noutputformat:=\"svg\";\n",
-	Postamble: "\nend\n",
-	Command: func(cmd, fname string) []string {
-		return []string{cmd, "-interaction=nonstopmode", fname + ".mp"}
+	Wrap: func(source string) string {
+		return "prologues:=3;\noutputtemplate:=\"%j.svg\";\noutputformat:=\"svg\";\n" +
+			source + "\nend\n"
+	},
+	Command: func(cmd, fname string) [][]string {
+		return [][]string{{cmd, "-interaction=nonstopmode", fname + ".mp"}}
 	},
 }
 
@@ -124,9 +131,77 @@ var Graphviz = &Renderer{
 	Commands: []string{
 		"dot", "neato", "fdp", "sfdp", "twopi", "circo", "osage", "patchwork",
 	},
-	Command: func(cmd, fname string) []string {
-		return []string{cmd, "-Tsvg", fname + ".gv", "-o", fname + ".svg"}
+	Command: func(cmd, fname string) [][]string {
+		return [][]string{{cmd, "-Tsvg", fname + ".gv", "-o", fname + ".svg"}}
 	},
+}
+
+@* \TikZ/.
+In December 2026 I added a third engine, Till Tantau's \TikZ/, which is
+what most people who draw in \LaTeX\ draw with these days. It has no SVG
+output of its own, so it takes two runs: \LaTeX\ typesets the picture into a
+DVI file, and Martin Gieseking's \.{dvisvgm} turns that into SVG. The
+option \.{--no-fonts} makes \.{dvisvgm} draw every glyph as a path, for the
+same reason that \MP/ gets \.{prologues:=3}.
+
+The \.{cmd} attribute picks the \TeX\ engine: \.{latex}, which is pdf\TeX\
+writing DVI, or \.{dvilualatex}, its Lua\TeX\ twin, for an author who wants
+Unicode labels or \.{luatexko}. Both write a \.{.dvi} file that
+\.{dvisvgm} reads, and \.{latex} names it after the source file even though
+the source ends in \.{.tikz}.
+
+The option \.{-no-shell-escape} matters as much here as anywhere. \TeX\ Live
+lets \.{\\write18} run a short list of ``safe'' programs by default, and the
+preview runs \TeX\ posted by anybody, so I turn even that off. Writing is
+already confined by \.{openout\_any}, and reading by Landlock, as for \MP/.
+And \.{-halt-on-error} stops \LaTeX\ at the first error, which is then at the
+end of its output, where the processor looks for it; carrying on after an
+error would only bury it.
+@<Renderers@>=
+var TikZ = &Renderer{
+	Tag:      "tikz",
+	Ext:      "tikz",
+	Cmd:      "latex",
+	Commands: []string{"latex", "dvilualatex"},
+	Wrap:     wrapTikZ,
+	Command: func(cmd, fname string) [][]string {
+		return [][]string{
+			{cmd, "-interaction=nonstopmode", "-halt-on-error", "-no-shell-escape", fname + ".tikz"},
+			{"dvisvgm", "--no-fonts", "-o", fname + ".svg", fname + ".dvi"},
+		}
+	},
+}
+
+@ An author usually writes nothing but a \.{tikzpicture}, and |wrapTikZ|
+makes a document around it. But \.{\\usepackage} is allowed only before
+\.{\\begin\{document\}}, and \.{pgfplots}, for one, is a package. So an
+author who needs one writes the rest of the document, from the
+\.{\\usepackage} lines on, and |wrapTikZ| supplies only the class and \TikZ/.
+I tell the two apart by looking for \.{\\begin\{document\}}. The closing
+\.{\\end\{document\}} I add either way: \LaTeX\ stops reading at the
+author's own, so a second one is never seen.
+
+The class option \.{dvisvgm} reaches \TikZ/, \.{xcolor} and \.{graphicx}
+alike and tells them which driver will read the DVI. Without it they assume
+\.{dvips} and write PostScript, which \.{dvisvgm} can only interpret with
+Ghostscript's help. Lacking it, \.{dvisvgm} quietly drops every line and keeps
+only the text; my first circle came out as an SVG nine points wide holding a
+lonely label. With the option the drawing arrives as SVG to begin with, and
+Ghostscript is not needed at all.
+
+The program \.{dvisvgm} crops the picture to what is drawn, so the page size of
+\.{article} does not matter, but its page number would: it would be drawn, and
+the picture would stretch down to it. Hence \.{\\pagestyle\{empty\}}. The
+class \.{standalone} would do the cropping itself, but it lives in a large
+package of its own on Debian, and nothing needs it.
+@<Functions@>=
+func wrapTikZ(source string) string {
+	const preamble = "\\documentclass[dvisvgm]{article}\n\\usepackage{tikz}\n\\pagestyle{empty}\n"
+	begin := "\\begin{document}\n"
+	if strings.Contains(source, `\begin{document}`) {
+		begin = ""
+	}
+	return preamble + begin + source + "\n\\end{document}\n"
 }
 
 @* Updaters.
@@ -241,7 +316,7 @@ if opts.Client == nil {
 	opts.Client = &http.Client{Timeout: 15 * time.Second}
 }
 if opts.Renderers == nil {
-	opts.Renderers = []*Renderer{MetaPost, Graphviz}
+	opts.Renderers = []*Renderer{MetaPost, Graphviz, TikZ}
 }
 if opts.Logger == nil {
 	opts.Logger = slog.Default()
@@ -267,13 +342,17 @@ p := &Processor{
 
 @ An engine that is not installed still renders---as a red error on the page.
 It is kinder to say so once at startup than to let the first author find out.
+I look for every program the default command runs, since \TikZ/ is as
+useless without \.{dvisvgm} as without \.{latex}.
 @<Register the renderers of |opts| with |p|@>=
 for _, r := range opts.Renderers {
 	p.byTag[r.Tag] = r
 	p.byExt[r.Ext] = r
-	if _, err := exec.LookPath(r.Cmd); err != nil {
-		p.log.Warn("engine not installed; its elements will render as errors",
-			"tag", r.Tag, "cmd", r.Cmd)
+	for _, argv := range r.Command(r.Cmd, "probe") {
+		if _, err := exec.LookPath(argv[0]); err != nil {
+			p.log.Warn("engine not installed; its elements will render as errors",
+				"tag", r.Tag, "cmd", argv[0])
+		}
 	}
 }
 
@@ -504,7 +583,7 @@ if cmd != r.Cmd && !slices.Contains(r.Commands, cmd) {
 The SVG is named after the command and a CRC-32 of the source, exactly as the
 Lua version named it, so an \.{images/} directory filled by the original stays
 valid after the port. The CRC is taken of the author's source alone, before
-the preamble and postamble are wrapped around it.
+|Wrap| dresses it.
 
 The rendered file is its own cache. If it exists, we are done. The Lua
 version remembered in its shared dictionary which sources it had rendered;
@@ -558,18 +637,20 @@ if err != nil {
 	return nil, err
 }
 defer os.RemoveAll(dir)
-text := r.Preamble + content + r.Postamble
+text := content
+if r.Wrap != nil {
+	text = r.Wrap(content)
+}
 if err := os.WriteFile(filepath.Join(dir, fname+"."+r.Ext), []byte(text), 0o644); err != nil {
 	return nil, err
 }
-@<Run the engine in |dir|@>
+@<Set |env|, the engines' environment@>
+for _, argv := range r.Command(cmd, fname) {
+	@<Run |argv| in |dir|@>
+}
 @<Move the SVG out of |dir|@>
 
-@ An engine must never wait on a terminal, so its standard input is empty; and
-its output and error streams go to one buffer, since they are interleaved in
-the log a human will want to read.
-
-The environment matters to \TeX-based engines. \.{TEXMFOUTPUT} and
+@ The environment matters to \TeX-based engines. \.{TEXMFOUTPUT} and
 \.{openout\_any=p} confine what they may write. The search paths deserve a
 word of their own. A source may \.{input} a sibling: \.{benchmark.html}'s
 \.{bird.mp} inputs \.{courbes.mp}. The Lua version got that for free by
@@ -578,21 +659,31 @@ search path that includes the document root. \.{TEXINPUTS} is there for
 \MP/'s sake as well, because \.{btex} labels are typeset by \.{makempx},
 which runs plain \TeX\ and searches along it.
 
-When the engines run confined, the command is this very program, given the
-engine's argument vector and one more variable in its environment; the next
-part explains why.
-@<Run the engine in |dir|@>=
-argv := r.Command(cmd, fname)
+When the engines run confined, the environment gets one more variable, and
+the next part explains why.
+@<Set |env|, the engines' environment@>=
 env := append(os.Environ(),
 	"TEXMFOUTPUT="+dir,
 	"openout_any=p",
 	"MPINPUTS="+p.inputs(dir),
 	"TEXINPUTS="+p.inputs(dir),
 )
+if p.self != "" {
+	env = append(env, confineEnv+"="+p.root)
+}
+
+@ The programs of a renderer run in turn, in the same directory and the same
+environment, under the one deadline. An engine must never wait on a terminal,
+so its standard input is empty; and its output and error streams go to one
+buffer, since they are interleaved in the log a human will want to read.
+
+When the engines run confined, the program is this very one, given the
+engine's argument vector. Each program of \TikZ/ is confined on its own,
+\.{dvisvgm} as well as \LaTeX.
+@<Run |argv| in |dir|@>=
 name, args := argv[0], argv[1:]
 if p.self != "" {
 	name, args = p.self, argv
-	env = append(env, confineEnv+"="+p.root)
 }
 c := exec.CommandContext(ctx, name, args...)
 c.Env = env
@@ -929,14 +1020,15 @@ fake engine as its only renderer and a logger that says nothing.
 func newProcessor(t *testing.T, root string) *Processor {
 	t.Helper()
 	fake := &Renderer{
-		Tag:       "fake",
-		Ext:       "txt",
-		Cmd:       "cp",
-		Commands:  []string{"cp"},
-		Preamble:  "P:",
-		Postamble: ":Q",
-		Command: func(cmd, fname string) []string {
-			return []string{"cp", fname + ".txt", fname + ".svg"}
+		Tag:      "fake",
+		Ext:      "txt",
+		Cmd:      "cp",
+		Commands: []string{"cp"},
+		Wrap: func(source string) string {
+			return "P:" + source + ":Q"
+		},
+		Command: func(cmd, fname string) [][]string {
+			return [][]string{{"cp", fname + ".txt", fname + ".svg"}}
 		},
 	}
 	p, err := New(Options{Root: root, Renderers: []*Renderer{fake}, Logger: quietLogger()})
@@ -1282,6 +1374,66 @@ func TestGraphvizEndToEnd(t *testing.T) {
 	}
 	if s, _ := htmldoc.Attr(htmldoc.Elements(doc, "img")[0], "src"); !strings.HasPrefix(s, "/images/neato") {
 		t.Errorf("src = %q, want the cmd attribute to pick neato", s)
+	}
+}
+
+@ The function |wrapTikZ| needs no engine to be tested. A bare picture gets a
+\.{\\begin\{document\}} of its own; a source with one gets none, so that its
+\.{\\usepackage} lines stay in the preamble.
+@(render_test.go@>=
+func TestWrapTikZ(t *testing.T) {
+	const pic = `\begin{tikzpicture}\draw (0,0) circle (1);\end{tikzpicture}`
+	if got := wrapTikZ(pic); strings.Count(got, `\begin{document}`) != 1 {
+		t.Errorf("bare picture: %q", got)
+	}
+	doc := "\\usepackage{pgfplots}\n\\begin{document}\n" + pic + "\n\\end{document}"
+	got := wrapTikZ(doc)
+	if strings.Count(got, `\begin{document}`) != 1 {
+		t.Errorf("whole document: %q", got)
+	}
+	if !strings.Contains(got, "\\usepackage{tikz}\n\\pagestyle{empty}\n\\usepackage{pgfplots}") {
+		t.Errorf("the author's preamble does not follow the class: %q", got)
+	}
+}
+
+@ \TikZ/, end to end, twice: a bare picture with an arrow tip containing
+\.{<}, and a whole document that loads a library in its preamble. Neither
+picture has any text in it, on purpose. Had the driver been left at
+\.{dvips}, the lines would have vanished, and an SVG without a single path
+in it is how that shows.
+@(render_test.go@>=
+func TestTikZEndToEnd(t *testing.T) {
+	requireCommand(t, "latex")
+	requireCommand(t, "dvisvgm")
+	p, err := New(Options{Root: t.TempDir(), Renderers: []*Renderer{TikZ}, Logger: quietLogger()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const page = `<tikz>\begin{tikzpicture}\draw[<->] (0,0) -- (2,1);\end{tikzpicture}</tikz>
+<tikz>\usetikzlibrary{arrows.meta}
+\begin{document}
+\begin{tikzpicture}\draw[-Stealth] (0,0) circle (1) -- (1,1);\end{tikzpicture}
+\end{document}</tikz>`
+	doc := process(t, p, page, Request{NoCache: true})
+	@<Check that |doc| holds two \TikZ/ SVGs with paths in them@>
+}
+
+@ @<Check that |doc| holds two \TikZ/ SVGs...@>=
+if pre := htmldoc.Elements(doc, "pre"); len(pre) > 0 {
+	t.Fatalf("tikz failed: %s", htmldoc.TextContent(pre[0]))
+}
+img := htmldoc.Elements(doc, "img")
+if len(img) != 2 {
+	t.Fatalf("got %d img elements, want 2", len(img))
+}
+for _, n := range img {
+	uri, _ := htmldoc.Attr(n, "src")
+	name := strings.TrimSuffix(strings.TrimPrefix(uri, "/images/"), ".svg")
+	if !strings.HasPrefix(name, "latex") {
+		t.Errorf("src = %q", uri)
+	}
+	if got := readFile(t, p.svgPath(name)); !strings.Contains(got, "<path") {
+		t.Errorf("%s has no paths; were the lines lost? %.200q", uri, got)
 	}
 }
 

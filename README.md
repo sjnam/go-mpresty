@@ -1,12 +1,12 @@
 # go-mpresty
 
-A web server that turns MetaPost and Graphviz source written inside an HTML
-page into SVG images. It is a Go port of
+A web server that turns MetaPost, Graphviz and TikZ source written inside an
+HTML page into SVG images. It is a Go port of
 [mpresty](https://github.com/sjnam/mpresty), which used OpenResty and Lua.
 
 ## Getting started
 
-With Go, MetaPost and Graphviz installed:
+With Go, MetaPost, Graphviz, and LaTeX with TikZ and `dvisvgm` installed:
 
 ```bash
 make run
@@ -36,14 +36,24 @@ endfig;
 </metapost>
 
 <img src="/source/dot.gv" cmd="neato" width="200">
+
+<tikz width="200">
+\begin{tikzpicture}
+  \draw[->] (0,0) -- (1,1);
+\end{tikzpicture}
+</tikz>
 ```
 
 | element | file extension | `cmd` (default first) |
 | --- | --- | --- |
 | `<metapost>` | `.mp` | `mpost`, `mpost-lua` |
 | `<graphviz>` | `.gv` | `dot`, `neato`, `fdp`, `sfdp`, `twopi`, `circo`, `osage`, `patchwork` |
+| `<tikz>` | `.tikz` | `latex`, `dvilualatex` |
 
 - Source is passed to the engine exactly as written, so write `&`, not `&amp;`.
+- TikZ source is placed in a LaTeX document that loads `tikz`. To load other
+  packages, such as `pgfplots`, write `\usepackage` lines followed by
+  `\begin{document}` ... `\end{document}`.
 - Rendered images are cached. Add `cache="no"` to an element to rebuild that
   image, or `?debug` to the page URL to rebuild them all.
 - If a source fails to render, the engine log appears in place of the image.
