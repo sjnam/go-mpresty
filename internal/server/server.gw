@@ -298,10 +298,14 @@ the dependency.
 
 \.{exemples.html} is a gallery for learning \MP/, Graphviz and \TikZ/, so
 each example shows its source, the picture it makes, and a rule to separate it
-from the next. The graphics element becomes a paragraph holding those three.
+from the next. The graphics element becomes a figure holding those three.
+Until December 2026 it became a paragraph, as in the Lua version, but HTML
+closes a paragraph at the start of a \.{<pre>}, so the browser took the three
+apart and a page could not style them as one; a \.{<figure>} may hold them
+all. Attributes the author gave the element stay on the figure.
 @<Functions@>=
 func ExemplesUpdateNode(doc, node *htmldoc.Node, uri, content string) {
-	htmldoc.Rename(node, "p")
+	htmldoc.Rename(node, "figure")
 	htmldoc.RemoveAttr(node, "width")
 	pre := htmldoc.CreateElement("pre")
 	htmldoc.SetTextContent(pre, content)
@@ -455,13 +459,22 @@ func TestDirectoryServesIndex(t *testing.T) {
 
 @ The special routes. \.{updatenode.html} registers an updater for
 \.{metapost} and \.{tikz} only; the fake tag has none, so it must fall back to the default
-rewrite rather than fail.
+rewrite rather than fail. \.{exemples.html} must keep each source and its image
+in one figure, which also carries the author's attributes.
 @(server_test.go@>=
 func TestBenchmarkAppendsElapsed(t *testing.T) {
 	h := newServer(t, map[string]string{"benchmark.html": `<p><fake>x</fake></p>`})
 	rec := get(t, h, "/benchmark.html")
 	if !strings.Contains(rec.Body.String(), "<p>elapsed seconds: ") {
 		t.Errorf("body = %q", rec.Body.String())
+	}
+}
+
+func TestExemplesKeepsSourceAndImageTogether(t *testing.T) {
+	h := newServer(t, map[string]string{"exemples.html": `<fake data-name="a.txt">x</fake>`})
+	body := get(t, h, "/exemples.html").Body.String()
+	if !strings.Contains(body, `<figure data-name="a.txt"><pre>x</pre><img src="/images/cp`) {
+		t.Errorf("body = %q", body)
 	}
 }
 

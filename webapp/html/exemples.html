@@ -1,25 +1,514 @@
-<html>
-  <head>
-    <style>
-      body { width: 45em; margin: 0 auto; }
-      img  { padding: 5px; }
-    </style>
-  </head>
-  <body>
-    <h3>Metapost</h3>
-    <img src="/source/newton.mp" width="150">
-    <img src="/source/rgb.mp" width="150">
-    <img src="/source/tree.mp" width="150">
-    <img src="/source/triangle.mp" width="150">
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Examples · mpresty</title>
+<style>
+  :root {
+    --bg: #f4f2ec;
+    --surface: #ffffff;
+    --ink: #1d2027;
+    --muted: #6b6f78;
+    --line: #e3e0d7;
+    --accent: #2f5bd3;
+    --editor: #15171d;
+    --editor-ink: #e8e4da;
+    --editor-gutter: #565b66;
+    --editor-line: #262932;
+    --ok: #1f8a4c;
+    --mp: #2f5bd3;
+    --gv: #1f8a4c;
+    --tz: #d9622b;
+    --radius: 16px;
+    --shadow: 0 1px 2px rgba(20, 22, 28, .06), 0 8px 24px rgba(20, 22, 28, .06);
+    --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+    --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  }
 
-    <h3>Graphviz</h3>
-    <img src="/source/dot.gv" cmd="dot" width="150">
+  * { box-sizing: border-box; }
 
-    <h3>TikZ</h3>
-    <img src="/source/unitcircle.tikz" width="150">
-    <img src="/source/Circles.tikz" width="200">
-    <img src="/source/sincos.tikz" width="200">
+  body {
+    margin: 0;
+    font: 14px/1.5 var(--sans);
+    color: var(--ink);
+    background:
+      radial-gradient(1200px 600px at 85% -10%, rgba(47, 91, 211, .07), transparent 60%),
+      radial-gradient(900px 500px at -10% 40%, rgba(217, 98, 43, .05), transparent 60%),
+      var(--bg);
+    background-attachment: fixed;
+  }
 
-  </body>
+  .wrap {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 0 28px;
+  }
 
+  /* ---------- Header ---------- */
+
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    padding: 18px 0;
+  }
+
+  .brand {
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .brand .mark {
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 28px;
+    letter-spacing: -.01em;
+    line-height: 1;
+  }
+
+  .brand .mark b { font-weight: 600; color: var(--accent); }
+
+  .brand .sub {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--muted);
+    padding-left: 14px;
+    border-left: 1px solid var(--line);
+  }
+
+  nav { display: flex; gap: 4px; }
+
+  nav a {
+    color: var(--muted);
+    text-decoration: none;
+    font-weight: 500;
+    padding: 6px 12px;
+    border-radius: 999px;
+    transition: background .15s, color .15s;
+  }
+
+  nav a:hover { color: var(--ink); background: rgba(29, 32, 39, .06); }
+  nav a.cta { color: var(--accent); }
+
+  /* ---------- Hero ---------- */
+
+  .hero {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 24px;
+    flex-wrap: wrap;
+    padding: 36px 0 28px;
+  }
+
+  .hero h1 {
+    margin: 0;
+    font: italic 400 56px/1 var(--serif);
+    letter-spacing: -.02em;
+  }
+
+  .hero p {
+    margin: 12px 0 0;
+    max-width: 36em;
+    color: var(--muted);
+    font-size: 15px;
+  }
+
+  .filters {
+    display: inline-flex;
+    padding: 3px;
+    background: #ebe8e0;
+    border-radius: 10px;
+  }
+
+  .filters button {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font: 500 13px var(--sans);
+    color: var(--muted);
+    background: transparent;
+    border: 0;
+    border-radius: 8px;
+    padding: 7px 12px;
+    cursor: pointer;
+    transition: background .15s, color .15s, box-shadow .15s;
+  }
+
+  .filters button .n { font: 500 11px var(--mono); opacity: .8; }
+
+  .filters button[aria-pressed="true"] {
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: 0 1px 2px rgba(20, 22, 28, .12);
+  }
+
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex: none;
+    background: var(--c, var(--muted));
+  }
+
+  [data-engine="metapost"] { --c: var(--mp); }
+  [data-engine="graphviz"] { --c: var(--gv); }
+  [data-engine="tikz"] { --c: var(--tz); }
+
+  /* ---------- Sections ---------- */
+
+  section { padding: 8px 0 28px; }
+  section[hidden] { display: none; }
+
+  .section-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+
+  .section-head h2 {
+    margin: 0;
+    font: 600 13px var(--sans);
+    letter-spacing: .14em;
+    text-transform: uppercase;
+  }
+
+  .section-head .rule { flex: 1; height: 1px; background: var(--line); }
+  .section-head .count { font: 500 12px var(--mono); color: var(--muted); }
+
+  /* ---------- Example cards ----------
+     mpresty turns each source into
+       figure > pre (the source) + img (the picture) + hr,
+     and the script below adds a header, a line-numbered code pane and
+     a sheet of paper for the picture. */
+
+  figure {
+    margin: 0 0 22px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: "head head" "code paper";
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    overflow: hidden;
+  }
+
+  figure > hr { display: none; }
+
+  .head {
+    grid-area: head;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 14px 12px 18px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .name {
+    font: 500 14px var(--mono);
+    margin-right: auto;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .name .ext { color: var(--muted); }
+
+  .meta { font: 500 12px var(--mono); color: var(--muted); white-space: nowrap; }
+
+  .cmd {
+    font: 500 11px var(--mono);
+    color: var(--c);
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--c) 10%, white);
+  }
+
+  .head button, .head a {
+    font: 500 13px var(--sans);
+    border-radius: 8px;
+    padding: 6px 11px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--ink);
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background .15s, border-color .15s, color .15s;
+  }
+
+  .head button:hover, .head a:hover { background: #f7f6f2; }
+  .head a.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  .head a.primary:hover { background: #2a51bd; }
+  .head button.done { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 35%, white); }
+
+  .code {
+    grid-area: code;
+    display: flex;
+    max-height: 480px;
+    min-height: 300px;
+    overflow: auto;
+    background: var(--editor);
+    border-right: 1px solid var(--line);
+  }
+
+  .gutter {
+    flex: none;
+    position: sticky;
+    left: 0;
+    padding: 16px 10px 16px 14px;
+    text-align: right;
+    font: 12.5px/1.65 var(--mono);
+    color: var(--editor-gutter);
+    background: var(--editor);
+    border-right: 1px solid var(--editor-line);
+    white-space: pre;
+    user-select: none;
+  }
+
+  figure pre {
+    grid-area: code;
+    margin: 0;
+    padding: 16px 18px;
+    font: 12.5px/1.65 var(--mono);
+    color: var(--editor-ink);
+    background: var(--editor);
+    white-space: pre;
+    tab-size: 2;
+    overflow: auto;
+    max-height: 480px;
+  }
+
+  .code pre { flex: 1; overflow: visible; max-height: none; }
+
+  .paper {
+    grid-area: paper;
+    position: relative;
+    min-height: 300px;
+    background-color: #ffffff;
+    background-image:
+      linear-gradient(#e6ebf3 1px, transparent 1px),
+      linear-gradient(90deg, #e6ebf3 1px, transparent 1px),
+      linear-gradient(#f2f4f8 1px, transparent 1px),
+      linear-gradient(90deg, #f2f4f8 1px, transparent 1px);
+    background-size: 60px 60px, 60px 60px, 12px 12px, 12px 12px;
+    background-position: -1px -1px;
+  }
+
+  figure img {
+    grid-area: paper;
+    display: block;
+    width: 100%;
+    height: auto;
+    padding: 28px;
+  }
+
+  .paper img {
+    position: absolute;
+    inset: 0;
+    height: 100%;
+    object-fit: contain;
+    mix-blend-mode: multiply;
+  }
+
+  /* An element the engine could not render arrives as a red pre. */
+  .wrap > section pre[style] {
+    margin: 0 0 22px;
+    padding: 16px 18px;
+    border-radius: 12px;
+    white-space: pre-wrap;
+    font: 12px/1.6 var(--mono);
+    color: #7a1f17 !important;
+    background: #fff6f5;
+    border: 1px solid #f3c9c4;
+    border-left: 4px solid #c2372c;
+  }
+
+  footer {
+    padding: 8px 0 40px;
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  @media (max-width: 860px) {
+    .hero h1 { font-size: 44px; }
+    figure {
+      grid-template-columns: 1fr;
+      grid-template-areas: "head" "paper" "code";
+    }
+    .paper { aspect-ratio: 4 / 3; min-height: 0; }
+    .code { border-right: 0; border-top: 1px solid var(--line); min-height: 0; max-height: 360px; }
+    .meta { display: none; }
+  }
+
+  @media (max-width: 640px) {
+    header { flex-direction: column; align-items: flex-start; gap: 10px; }
+    .wrap { padding: 0 18px; }
+    .head .cmd, .head .long { display: none; }
+  }
+</style>
+</head>
+
+<body>
+  <div class="wrap">
+    <header>
+      <a class="brand" href="/exemples.html">
+        <span class="mark"><b>mp</b>resty</span>
+        <span class="sub">Examples</span>
+      </a>
+      <nav>
+        <a href="/tutorial.html">Tutorial</a>
+        <a href="/all.html">Gallery</a>
+        <a href="/preview.html" class="cta">Preview →</a>
+      </nav>
+    </header>
+
+    <div class="hero">
+      <div>
+        <h1>Examples</h1>
+        <p>Each figure beside the source that draws it. The page itself names
+           only the source files; mpresty renders them and, on this page,
+           shows the source as well.</p>
+      </div>
+      <div class="filters" role="group" aria-label="Show engine">
+        <button type="button" data-filter="all" aria-pressed="true">All <span class="n" data-count="all"></span></button>
+        <button type="button" data-filter="metapost" data-engine="metapost" aria-pressed="false"><span class="dot"></span>MetaPost <span class="n" data-count="metapost"></span></button>
+        <button type="button" data-filter="graphviz" data-engine="graphviz" aria-pressed="false"><span class="dot"></span>Graphviz <span class="n" data-count="graphviz"></span></button>
+        <button type="button" data-filter="tikz" data-engine="tikz" aria-pressed="false"><span class="dot"></span>TikZ <span class="n" data-count="tikz"></span></button>
+      </div>
+    </div>
+
+    <section data-engine="metapost">
+      <div class="section-head">
+        <span class="dot"></span><h2>MetaPost</h2><span class="rule"></span><span class="count"></span>
+      </div>
+      <img src="/source/newton.mp" data-name="newton.mp" data-cmd="mpost">
+      <img src="/source/rgb.mp" data-name="rgb.mp" data-cmd="mpost">
+      <img src="/source/tree.mp" data-name="tree.mp" data-cmd="mpost">
+      <img src="/source/triangle.mp" data-name="triangle.mp" data-cmd="mpost">
+    </section>
+
+    <section data-engine="graphviz">
+      <div class="section-head">
+        <span class="dot"></span><h2>Graphviz</h2><span class="rule"></span><span class="count"></span>
+      </div>
+      <img src="/source/dot.gv" cmd="dot" data-name="dot.gv" data-cmd="dot">
+    </section>
+
+    <section data-engine="tikz">
+      <div class="section-head">
+        <span class="dot"></span><h2>TikZ</h2><span class="rule"></span><span class="count"></span>
+      </div>
+      <img src="/source/unitcircle.tikz" data-name="unitcircle.tikz" data-cmd="latex">
+      <img src="/source/Circles.tikz" data-name="Circles.tikz" data-cmd="latex">
+      <img src="/source/sincos.tikz" data-name="sincos.tikz" data-cmd="latex">
+    </section>
+
+    <footer>
+      Each <code>img</code> on this page names a source file. The server's
+      updater for this page keeps the source next to the picture; on other
+      pages the same element becomes a plain image.
+    </footer>
+  </div>
+
+<script>
+(() => {
+  const engineOf = { mp: "metapost", gv: "graphviz", tikz: "tikz" };
+  const figs = [...document.querySelectorAll("figure[data-name]")];
+
+  figs.forEach(fig => {
+    const name = fig.dataset.name;
+    const dot = name.lastIndexOf(".");
+    const gx = engineOf[name.slice(dot + 1)];
+    const pre = fig.querySelector("pre");
+    const img = fig.querySelector("img");
+    if (!pre || !img) return;
+    fig.dataset.engine = gx;
+    img.alt = name;
+    const code = pre.textContent.replace(/\s+$/, "");
+    const lines = code.split("\n").length;
+
+    // Header: name, size, command and actions.
+    const head = document.createElement("div");
+    head.className = "head";
+    head.innerHTML =
+      '<span class="dot"></span>' +
+      '<span class="name"></span>' +
+      '<span class="meta"></span>' +
+      '<span class="cmd"></span>' +
+      '<button type="button" class="copy">Copy</button>' +
+      '<a class="primary" href="/preview.html"><span class="long">Open in </span>Preview</a>';
+    head.querySelector(".name").append(name.slice(0, dot));
+    const ext = document.createElement("span");
+    ext.className = "ext";
+    ext.textContent = name.slice(dot);
+    head.querySelector(".name").append(ext);
+    head.querySelector(".meta").textContent = lines + (lines === 1 ? " line" : " lines");
+    head.querySelector(".cmd").textContent = fig.dataset.cmd;
+    fig.prepend(head);
+
+    const copy = head.querySelector(".copy");
+    copy.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(code + "\n");
+        copy.textContent = "Copied";
+        copy.classList.add("done");
+        setTimeout(() => { copy.textContent = "Copy"; copy.classList.remove("done"); }, 1400);
+      } catch (_) {
+        copy.textContent = "Copy failed";
+      }
+    });
+
+    // Hand the source to the preview page, which keeps its work in this key.
+    head.querySelector("a.primary").addEventListener("click", () => {
+      localStorage.setItem("mpresty.preview",
+        JSON.stringify({ gx, cmd: fig.dataset.cmd, code: code + "\n" }));
+    });
+
+    // The source in a code pane with line numbers.
+    const pane = document.createElement("div");
+    pane.className = "code";
+    const gutter = document.createElement("div");
+    gutter.className = "gutter";
+    gutter.setAttribute("aria-hidden", "true");
+    gutter.textContent = Array.from({ length: lines }, (_, i) => i + 1).join("\n");
+    pre.textContent = code;
+    pre.replaceWith(pane);
+    pane.append(gutter, pre);
+
+    // The picture on a sheet of graph paper.
+    const paper = document.createElement("div");
+    paper.className = "paper";
+    img.replaceWith(paper);
+    paper.append(img);
+  });
+
+  // Counts and filters.
+  const count = gx => figs.filter(f => gx === "all" || f.dataset.engine === gx).length;
+  document.querySelectorAll("[data-count]").forEach(n => { n.textContent = count(n.dataset.count); });
+  document.querySelectorAll("section[data-engine]").forEach(s => {
+    const n = count(s.dataset.engine);
+    s.querySelector(".count").textContent = n + (n === 1 ? " example" : " examples");
+  });
+
+  const buttons = [...document.querySelectorAll(".filters button")];
+  buttons.forEach(b => b.addEventListener("click", () => {
+    buttons.forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+    document.querySelectorAll("section[data-engine]").forEach(s => {
+      s.hidden = b.dataset.filter !== "all" && s.dataset.engine !== b.dataset.filter;
+    });
+  }));
+})();
+</script>
+</body>
 </html>
