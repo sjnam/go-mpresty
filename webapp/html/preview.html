@@ -1,49 +1,696 @@
 <!DOCTYPE html>
-<html>
-  <head>
-    <title>Preview</title>
-    <style type="text/css">
-      .left {
-        float: left;
-        width: 50%;
-      }
-      .right {
-        margin-left: 50%;
-      }
-    </style>
-  </head>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preview · mpresty</title>
+<style>
+  :root {
+    --bg: #f4f2ec;
+    --surface: #ffffff;
+    --ink: #1d2027;
+    --muted: #6b6f78;
+    --line: #e3e0d7;
+    --accent: #2f5bd3;
+    --accent-ink: #ffffff;
+    --editor: #15171d;
+    --editor-ink: #e8e4da;
+    --editor-gutter: #565b66;
+    --editor-line: #262932;
+    --ok: #1f8a4c;
+    --warn: #c47a12;
+    --err: #c2372c;
+    --mp: #2f5bd3;
+    --gv: #1f8a4c;
+    --tz: #d9622b;
+    --radius: 14px;
+    --shadow: 0 1px 2px rgba(20, 22, 28, .06), 0 8px 24px rgba(20, 22, 28, .06);
+    --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+    --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  }
 
-  <body>
-    <center>
-      <h1>Preview</h1>
-    </center>
-    <div class="left">
-      <form action="/preview.gxn" method="post" target="preview">
-        <input type="radio" name="gx" value="metapost" checked="checked" /> metapost
-        &nbsp;&nbsp;<input type="radio" name="gx" value="graphviz"/> graphviz
-        &nbsp;&nbsp;<input type="radio" name="gx" value="tikz"/> tikz
-        <select name="cmd">
-          <option value="" selected="selected">select</option>
-          <option value="dot">dot</option>
-          <option value="neato">neato</option>
-          <option value="fdp">fdp</option>
-          <option value="sfdp">sfdp</option>
-          <option value="twopi">twopi</option>
-          <option value="circo">circo</option>
-          <option value="dvilualatex">dvilualatex</option>
-        </select>
-        <br/>
-        <textarea name="code" cols="65" rows="35"></textarea>
-        <br/>
-        <input type="submit" value="Preview"/>
-        <input type="reset" value="Reset">
-      </form>
+  * { box-sizing: border-box; }
+
+  html, body { height: 100%; }
+
+  body {
+    margin: 0;
+    font: 14px/1.5 var(--sans);
+    color: var(--ink);
+    background:
+      radial-gradient(1200px 600px at 85% -10%, rgba(47, 91, 211, .07), transparent 60%),
+      radial-gradient(900px 500px at -10% 110%, rgba(217, 98, 43, .06), transparent 60%),
+      var(--bg);
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ---------- Header ---------- */
+
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    padding: 18px 28px;
+  }
+
+  .brand {
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+  }
+
+  .brand .mark {
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 28px;
+    letter-spacing: -.01em;
+    line-height: 1;
+  }
+
+  .brand .mark b {
+    font-weight: 600;
+    color: var(--accent);
+  }
+
+  .brand .sub {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--muted);
+    padding-left: 14px;
+    border-left: 1px solid var(--line);
+  }
+
+  nav {
+    display: flex;
+    gap: 4px;
+  }
+
+  nav a {
+    color: var(--muted);
+    text-decoration: none;
+    font-weight: 500;
+    padding: 6px 12px;
+    border-radius: 999px;
+    transition: background .15s, color .15s;
+  }
+
+  nav a:hover {
+    color: var(--ink);
+    background: rgba(29, 32, 39, .06);
+  }
+
+  /* ---------- Layout ---------- */
+
+  main {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 20px;
+    padding: 4px 28px 28px;
+  }
+
+  .card {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    overflow: hidden;
+  }
+
+  .bar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 64px;
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--line);
+    flex-wrap: wrap;
+  }
+
+  .bar .title {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-right: auto;
+  }
+
+  /* ---------- Engine switch ---------- */
+
+  .engines {
+    display: inline-flex;
+    padding: 3px;
+    border: 0;
+    margin: 0;
+    background: #f1efe9;
+    border-radius: 10px;
+  }
+
+  .engines legend {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  .engines input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .engines label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 12px;
+    border-radius: 8px;
+    font-weight: 500;
+    color: var(--muted);
+    cursor: pointer;
+    user-select: none;
+    transition: background .15s, color .15s, box-shadow .15s;
+  }
+
+  .engines label::before {
+    content: "";
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: currentColor;
+    opacity: .35;
+  }
+
+  .engines label[for="gx-metapost"]::before { background: var(--mp); }
+  .engines label[for="gx-graphviz"]::before { background: var(--gv); }
+  .engines label[for="gx-tikz"]::before { background: var(--tz); }
+
+  .engines input:checked + label {
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: 0 1px 2px rgba(20, 22, 28, .12);
+  }
+
+  .engines input:checked + label::before { opacity: 1; }
+
+  .engines input:focus-visible + label {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+
+  /* ---------- Controls ---------- */
+
+  .select {
+    position: relative;
+  }
+
+  .select select {
+    appearance: none;
+    font: 500 13px var(--mono);
+    color: var(--ink);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 7px 30px 7px 10px;
+    cursor: pointer;
+  }
+
+  .select::after {
+    content: "";
+    position: absolute;
+    right: 12px;
+    top: 50%;
+    width: 6px;
+    height: 6px;
+    margin-top: -5px;
+    border-right: 1.5px solid var(--muted);
+    border-bottom: 1.5px solid var(--muted);
+    transform: rotate(45deg);
+    pointer-events: none;
+  }
+
+  button {
+    font: 500 13px var(--sans);
+    border-radius: 8px;
+    padding: 7px 12px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--ink);
+    cursor: pointer;
+    transition: background .15s, border-color .15s, transform .05s;
+  }
+
+  button:hover { background: #f7f6f2; }
+  button:active { transform: translateY(1px); }
+
+  button.primary {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-ink);
+    padding: 8px 14px 8px 16px;
+    font-weight: 600;
+  }
+
+  button.primary:hover { background: #2a51bd; }
+  button.primary:disabled { opacity: .6; cursor: progress; }
+
+  kbd {
+    font: 500 11px var(--mono);
+    padding: 2px 6px;
+    border-radius: 5px;
+    background: rgba(255, 255, 255, .18);
+  }
+
+  button:focus-visible, select:focus-visible, nav a:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  /* ---------- Editor ---------- */
+
+  .editor {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    background: var(--editor);
+    position: relative;
+  }
+
+  .gutter {
+    flex: none;
+    width: 48px;
+    padding: 16px 10px 16px 0;
+    text-align: right;
+    font: 13px/1.65 var(--mono);
+    color: var(--editor-gutter);
+    background: var(--editor);
+    border-right: 1px solid var(--editor-line);
+    overflow: hidden;
+    white-space: pre;
+    user-select: none;
+  }
+
+  textarea {
+    flex: 1;
+    min-width: 0;
+    resize: none;
+    border: 0;
+    outline: none;
+    margin: 0;
+    padding: 16px 18px;
+    font: 13px/1.65 var(--mono);
+    color: var(--editor-ink);
+    background: transparent;
+    caret-color: #8fb0ff;
+    tab-size: 2;
+    white-space: pre;
+    overflow: auto;
+  }
+
+  textarea::selection { background: rgba(143, 176, 255, .28); }
+  textarea::placeholder { color: var(--editor-gutter); }
+
+  .foot {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 14px;
+    border-top: 1px solid var(--line);
+  }
+
+  .foot .hint {
+    margin-right: auto;
+    color: var(--muted);
+    font-size: 12px;
+  }
+
+  .foot .hint kbd {
+    display: inline-block;
+    min-width: 22px;
+    margin-right: 2px;
+    text-align: center;
+    font: 600 11px/18px var(--sans);
+    background: #f7f6f2;
+    color: var(--ink);
+    border: 1px solid var(--line);
+    border-bottom-width: 2px;
+  }
+
+  /* ---------- Preview ---------- */
+
+  .status {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--muted);
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: #f1efe9;
+  }
+
+  .status::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #b8b4aa;
+  }
+
+  .status[data-state="busy"] { color: var(--warn); }
+  .status[data-state="busy"]::before { background: var(--warn); animation: pulse 1s ease-in-out infinite; }
+  .status[data-state="ok"] { color: var(--ok); }
+  .status[data-state="ok"]::before { background: var(--ok); }
+  .status[data-state="err"] { color: var(--err); }
+  .status[data-state="err"]::before { background: var(--err); }
+
+  @keyframes pulse {
+    50% { opacity: .25; transform: scale(.7); }
+  }
+
+  .paper {
+    flex: 1;
+    min-height: 0;
+    position: relative;
+    background-color: #ffffff;
+    background-image:
+      linear-gradient(#e6ebf3 1px, transparent 1px),
+      linear-gradient(90deg, #e6ebf3 1px, transparent 1px),
+      linear-gradient(#f2f4f8 1px, transparent 1px),
+      linear-gradient(90deg, #f2f4f8 1px, transparent 1px);
+    background-size: 60px 60px, 60px 60px, 12px 12px, 12px 12px;
+    background-position: -1px -1px;
+  }
+
+  .paper iframe {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    background: transparent;
+    transition: opacity .2s;
+  }
+
+  .paper.busy iframe { opacity: .35; }
+
+  .empty {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    color: var(--muted);
+    text-align: center;
+    pointer-events: none;
+    transition: opacity .2s;
+  }
+
+  .empty svg { color: #9fb0cf; }
+  .empty p { margin: 0; }
+  .empty .big { font-family: var(--serif); font-style: italic; font-size: 20px; color: var(--ink); }
+
+  .paper.used .empty { opacity: 0; }
+
+  /* ---------- Small screens ---------- */
+
+  @media (max-width: 960px) {
+    main { grid-template-columns: 1fr; }
+    .editor { min-height: 360px; }
+    .paper { min-height: 440px; }
+    header { flex-direction: column; align-items: flex-start; gap: 10px; }
+  }
+</style>
+</head>
+
+<body>
+  <header>
+    <div class="brand">
+      <span class="mark"><b>mp</b>resty</span>
+      <span class="sub">Preview</span>
     </div>
-    <div class="right">
-      <br/>
-      <iframe name="preview" src="" width="420" height="450" align="center"
-              style="border:none"/>
-    </div>
-  </body>
+    <nav>
+      <a href="/tutorial.html">Tutorial</a>
+      <a href="/exemples.html">Examples</a>
+      <a href="/all.html">Gallery</a>
+    </nav>
+  </header>
+
+  <main>
+    <form class="card" id="form" action="/preview.gxn" method="post" target="preview">
+      <div class="bar">
+        <span class="title">Source</span>
+        <fieldset class="engines">
+          <legend>Engine</legend>
+          <input type="radio" name="gx" value="metapost" id="gx-metapost" checked>
+          <label for="gx-metapost">MetaPost</label>
+          <input type="radio" name="gx" value="graphviz" id="gx-graphviz">
+          <label for="gx-graphviz">Graphviz</label>
+          <input type="radio" name="gx" value="tikz" id="gx-tikz">
+          <label for="gx-tikz">TikZ</label>
+        </fieldset>
+        <span class="select">
+          <select name="cmd" id="cmd" aria-label="Command">
+            <option value="mpost">mpost</option>
+            <option value="mpost-lua">mpost-lua</option>
+          </select>
+        </span>
+      </div>
+
+      <div class="editor">
+        <div class="gutter" id="gutter" aria-hidden="true">1</div>
+        <textarea name="code" id="code" spellcheck="false" autocapitalize="off"
+                  autocomplete="off" wrap="off" aria-label="Source code"
+                  placeholder="Write your figure here…"></textarea>
+      </div>
+
+      <div class="foot">
+        <span class="hint"><kbd>⌘</kbd><kbd>Enter</kbd> to render</span>
+        <button type="button" id="example">Example</button>
+        <button type="button" id="clear">Clear</button>
+        <button type="submit" class="primary" id="render">Render <kbd>⌘↵</kbd></button>
+      </div>
+    </form>
+
+    <section class="card" aria-label="Preview">
+      <div class="bar">
+        <span class="title">Preview</span>
+        <span class="status" id="status" data-state="idle" role="status">Ready</span>
+      </div>
+      <div class="paper" id="paper">
+        <iframe name="preview" id="preview" title="Rendered figure"></iframe>
+        <div class="empty">
+          <svg width="84" height="84" viewBox="0 0 56 56" fill="none" stroke="currentColor"
+               stroke-width="1.2" aria-hidden="true">
+            <circle cx="28" cy="28" r="20"/>
+            <path d="M8 28h40M28 8v40" stroke-dasharray="2 3"/>
+            <path d="M28 28l14-14"/>
+            <circle cx="42" cy="14" r="2.5" fill="currentColor"/>
+          </svg>
+          <p class="big">Your figure will appear here</p>
+          <p>Write some source, then press Render.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+<script type="text/plain" id="ex-metapost">
+beginfig(1);
+  u := 1.6cm;
+  path p;
+  p := for k = 0 upto 5: (u, 0) rotated (60k) -- endfor cycle;
+  fill p withcolor (.88, .92, 1);
+  for k = 0 upto 5:
+    draw origin -- (u, 0) rotated (60k) withcolor .6white;
+  endfor
+  pickup pencircle scaled 1.2bp;
+  draw p withcolor (.18, .36, .83);
+  draw fullcircle scaled 2u dashed evenly;
+  dotlabel.bot("O", origin);
+endfig;
+</script>
+
+<script type="text/plain" id="ex-graphviz">
+digraph mpresty {
+  rankdir = LR;
+  bgcolor = "transparent";
+  node [shape = box, style = "rounded,filled", fontname = "Helvetica",
+        fillcolor = "#eef2ff", color = "#2f5bd3"];
+  edge [color = "#6b6f78"];
+
+  page -> parse -> render -> svg;
+  render -> cache [style = dashed];
+  cache -> svg [style = dashed];
+}
+</script>
+
+<script type="text/plain" id="ex-tikz">
+\begin{tikzpicture}[scale=1.6]
+  \draw[help lines, step=.5] (-1.2,-1.2) grid (1.2,1.2);
+  \draw[->] (-1.4,0) -- (1.4,0) node[right] {$x$};
+  \draw[->] (0,-1.4) -- (0,1.4) node[above] {$y$};
+  \draw[thick, blue!70!black] (0,0) circle (1);
+  \draw[orange, thick] (0,0) -- (40:1);
+  \fill[orange] (40:1) circle (1.2pt) node[above right] {$e^{i\theta}$};
+  \draw (.3,0) arc (0:40:.3) node[midway, right] {$\theta$};
+\end{tikzpicture}
+</script>
+
+<script>
+(() => {
+  const commands = {
+    metapost: ["mpost", "mpost-lua"],
+    graphviz: ["dot", "neato", "fdp", "sfdp", "twopi", "circo", "osage", "patchwork"],
+    tikz: ["latex", "dvilualatex"],
+  };
+  const example = gx => document.getElementById("ex-" + gx).textContent.trim() + "\n";
+
+  const form = document.getElementById("form");
+  const code = document.getElementById("code");
+  const cmd = document.getElementById("cmd");
+  const gutter = document.getElementById("gutter");
+  const status = document.getElementById("status");
+  const paper = document.getElementById("paper");
+  const frame = document.getElementById("preview");
+  const renderBtn = document.getElementById("render");
+
+  const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
+  if (!isMac) {
+    document.querySelectorAll("kbd").forEach(k => {
+      if (k.textContent === "⌘") k.textContent = "Ctrl";
+      k.textContent = k.textContent.replace("⌘", "Ctrl ");
+    });
+  }
+
+  const engine = () => form.elements.gx.value;
+
+  function fillCommands(gx, chosen) {
+    cmd.replaceChildren(...commands[gx].map(c => new Option(c, c)));
+    if (chosen && commands[gx].includes(chosen)) cmd.value = chosen;
+  }
+
+  function updateGutter() {
+    const n = code.value.split("\n").length;
+    let s = "";
+    for (let i = 1; i <= n; i++) s += i + "\n";
+    gutter.textContent = s;
+    gutter.scrollTop = code.scrollTop;
+  }
+
+  function setCode(text) {
+    code.focus();
+    code.select();
+    if (!document.execCommand("insertText", false, text)) code.value = text;
+    code.setSelectionRange(0, 0);
+    code.scrollTop = 0;
+    updateGutter();
+  }
+
+  function setStatus(state, text) {
+    status.dataset.state = state;
+    status.textContent = text;
+  }
+
+  // Remember the work between visits.
+  const saved = JSON.parse(localStorage.getItem("mpresty.preview") || "null");
+  if (saved && commands[saved.gx]) {
+    form.elements.gx.value = saved.gx;
+    fillCommands(saved.gx, saved.cmd);
+    code.value = saved.code;
+  } else {
+    code.value = example("metapost");
+  }
+  updateGutter();
+  const save = () => localStorage.setItem("mpresty.preview",
+    JSON.stringify({ gx: engine(), cmd: cmd.value, code: code.value }));
+
+  let previous = engine();
+  form.addEventListener("change", e => {
+    if (e.target.name !== "gx") return save();
+    const gx = engine();
+    fillCommands(gx);
+    const untouched = code.value.trim() === "" || code.value.trim() === example(previous).trim();
+    if (untouched) setCode(example(gx));
+    previous = gx;
+    save();
+  });
+
+  code.addEventListener("input", () => { updateGutter(); save(); });
+  code.addEventListener("scroll", () => { gutter.scrollTop = code.scrollTop; });
+
+  code.addEventListener("keydown", e => {
+    if (e.key === "Tab" && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      e.preventDefault();
+      document.execCommand("insertText", false, "  ");
+    }
+  });
+
+  document.addEventListener("keydown", e => {
+    if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+      e.preventDefault();
+      form.requestSubmit();
+    }
+  });
+
+  document.getElementById("example").addEventListener("click", () => setCode(example(engine())));
+  document.getElementById("clear").addEventListener("click", () => setCode(""));
+
+  // Rendering: the form posts into the frame; its load ends the run.
+  let started = 0;
+  form.addEventListener("submit", () => {
+    started = performance.now();
+    paper.classList.add("busy", "used");
+    renderBtn.disabled = true;
+    setStatus("busy", "Rendering…");
+  });
+
+  frame.addEventListener("load", () => {
+    if (!started) return;
+    const secs = ((performance.now() - started) / 1000).toFixed(2);
+    started = 0;
+    paper.classList.remove("busy");
+    renderBtn.disabled = false;
+
+    let doc;
+    try { doc = frame.contentDocument; } catch (_) { doc = null; }
+    if (!doc) return setStatus("ok", "Rendered · " + secs + " s");
+
+    const style = doc.createElement("style");
+    style.textContent = `
+      html, body { background: transparent; }
+      body { margin: 0; min-height: 100vh; display: grid; place-items: center;
+             padding: 28px; box-sizing: border-box; }
+      img { max-width: 100%; height: auto; }
+      pre { justify-self: stretch; align-self: start; margin: 0; padding: 16px 18px;
+            white-space: pre-wrap; word-break: break-word;
+            font: 12px/1.6 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+            color: #7a1f17 !important; background: #fff6f5;
+            border: 1px solid #f3c9c4; border-left: 4px solid #c2372c;
+            border-radius: 10px; }`;
+    (doc.head || doc.documentElement).appendChild(style);
+
+    if (doc.querySelector("pre")) setStatus("err", "Error · " + secs + " s");
+    else if (doc.querySelector("img")) setStatus("ok", "Rendered · " + secs + " s");
+    else setStatus("err", "No figure · " + secs + " s");
+  });
+})();
+</script>
+</body>
 </html>
-
