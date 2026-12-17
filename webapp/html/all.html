@@ -1,27 +1,590 @@
-<html>
-  <head>
-    <style>
-      body { width: 50em; margin: 0 auto; }
-      img  { padding: 5px; }
-    </style>
-  </head>
-  <body>
-    <h3>Metapost</h3>
-    <img src="/source/newton.mp" width="180">
-    <img src="/source/rgb.mp" width="180">
-    <img src="/source/tree.mp" width="180">
-    <img src="/source/triangle.mp" width="180">
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gallery · mpresty</title>
+<style>
+  :root {
+    --bg: #f4f2ec;
+    --surface: #ffffff;
+    --ink: #1d2027;
+    --muted: #6b6f78;
+    --line: #e3e0d7;
+    --accent: #2f5bd3;
+    --editor: #15171d;
+    --editor-ink: #e8e4da;
+    --mp: #2f5bd3;
+    --gv: #1f8a4c;
+    --tz: #d9622b;
+    --radius: 14px;
+    --shadow: 0 1px 2px rgba(20, 22, 28, .06), 0 8px 24px rgba(20, 22, 28, .06);
+    --shadow-lift: 0 2px 4px rgba(20, 22, 28, .06), 0 18px 40px rgba(20, 22, 28, .12);
+    --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+    --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  }
 
-    <h3>Graphviz</h3>
-    <img src="/source/dot.gv" cmd="dot" width="180">
-    <img src="/source/root.gv" cmd="sfdp" width="180">
-    <img src="/source/datastruct.gv" cmd="dot" width="180">
-    <img src="/source/siblings.gv" cmd="neato" width="180">
+  * { box-sizing: border-box; }
 
-    <h3>TikZ</h3>
-    <img src="/source/unitcircle.tikz" width="180">
-    <img src="/source/sincos.tikz" width="240">
+  body {
+    margin: 0;
+    font: 14px/1.5 var(--sans);
+    color: var(--ink);
+    background:
+      radial-gradient(1200px 600px at 85% -10%, rgba(47, 91, 211, .07), transparent 60%),
+      radial-gradient(900px 500px at -10% 40%, rgba(217, 98, 43, .05), transparent 60%),
+      var(--bg);
+    background-attachment: fixed;
+  }
 
-  </body>
+  .wrap {
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: 0 28px;
+  }
 
+  /* ---------- Header ---------- */
+
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    padding: 18px 0;
+  }
+
+  .brand {
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .brand .mark {
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 28px;
+    letter-spacing: -.01em;
+    line-height: 1;
+  }
+
+  .brand .mark b { font-weight: 600; color: var(--accent); }
+
+  .brand .sub {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--muted);
+    padding-left: 14px;
+    border-left: 1px solid var(--line);
+  }
+
+  nav { display: flex; gap: 4px; }
+
+  nav a {
+    color: var(--muted);
+    text-decoration: none;
+    font-weight: 500;
+    padding: 6px 12px;
+    border-radius: 999px;
+    transition: background .15s, color .15s;
+  }
+
+  nav a:hover { color: var(--ink); background: rgba(29, 32, 39, .06); }
+
+  nav a.cta { color: var(--accent); }
+
+  /* ---------- Hero ---------- */
+
+  .hero {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 24px;
+    flex-wrap: wrap;
+    padding: 36px 0 28px;
+  }
+
+  .hero h1 {
+    margin: 0;
+    font: italic 400 56px/1 var(--serif);
+    letter-spacing: -.02em;
+  }
+
+  .hero p {
+    margin: 12px 0 0;
+    max-width: 34em;
+    color: var(--muted);
+    font-size: 15px;
+  }
+
+  .filters {
+    display: inline-flex;
+    padding: 3px;
+    background: #ebe8e0;
+    border-radius: 10px;
+  }
+
+  .filters button {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font: 500 13px var(--sans);
+    color: var(--muted);
+    background: transparent;
+    border: 0;
+    border-radius: 8px;
+    padding: 7px 12px;
+    cursor: pointer;
+    transition: background .15s, color .15s, box-shadow .15s;
+  }
+
+  .filters button .n {
+    font: 500 11px var(--mono);
+    color: var(--muted);
+    opacity: .8;
+  }
+
+  .filters button[aria-pressed="true"] {
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: 0 1px 2px rgba(20, 22, 28, .12);
+  }
+
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex: none;
+    background: var(--c, var(--muted));
+  }
+
+  [data-engine="metapost"] { --c: var(--mp); }
+  [data-engine="graphviz"] { --c: var(--gv); }
+  [data-engine="tikz"] { --c: var(--tz); }
+
+  /* ---------- Sections ---------- */
+
+  section { padding: 8px 0 36px; }
+
+  section[hidden] { display: none; }
+
+  .section-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+
+  .section-head h2 {
+    margin: 0;
+    font: 600 13px var(--sans);
+    letter-spacing: .14em;
+    text-transform: uppercase;
+  }
+
+  .section-head .rule {
+    flex: 1;
+    height: 1px;
+    background: var(--line);
+  }
+
+  .section-head .count {
+    font: 500 12px var(--mono);
+    color: var(--muted);
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 18px;
+  }
+
+  /* ---------- Cards ---------- */
+
+  .fig {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    overflow: hidden;
+    cursor: zoom-in;
+    transition: transform .2s ease, box-shadow .2s ease;
+  }
+
+  .fig:hover, .fig:focus-visible {
+    transform: translateY(-3px);
+    box-shadow: var(--shadow-lift);
+  }
+
+  .fig:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .paper {
+    position: relative;
+    aspect-ratio: 4 / 3;
+    background-color: #ffffff;
+    background-image:
+      linear-gradient(#e6ebf3 1px, transparent 1px),
+      linear-gradient(90deg, #e6ebf3 1px, transparent 1px),
+      linear-gradient(#f2f4f8 1px, transparent 1px),
+      linear-gradient(90deg, #f2f4f8 1px, transparent 1px);
+    background-size: 60px 60px, 60px 60px, 12px 12px, 12px 12px;
+    background-position: -1px -1px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .paper img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    padding: 22px;
+    object-fit: contain;
+    mix-blend-mode: multiply;
+    transition: transform .3s ease;
+  }
+
+  .fig:hover .paper img { transform: scale(1.03); }
+
+  .paper pre {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    padding: 14px;
+    overflow: auto;
+    font: 11px/1.5 var(--mono);
+    white-space: pre-wrap;
+    color: #7a1f17 !important;
+    background: #fff6f5;
+  }
+
+  figcaption {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 14px;
+  }
+
+  .name {
+    font: 500 13px var(--mono);
+    margin-right: auto;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .name .ext { color: var(--muted); }
+
+  .cmd {
+    font: 500 11px var(--mono);
+    color: var(--c);
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--c) 10%, white);
+  }
+
+  /* ---------- Viewer ---------- */
+
+  dialog {
+    width: min(1180px, calc(100vw - 48px));
+    height: min(760px, calc(100vh - 48px));
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: 0 30px 80px rgba(20, 22, 28, .35);
+    overflow: hidden;
+  }
+
+  dialog[open] {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    animation: rise .22s ease;
+  }
+
+  dialog::backdrop {
+    background: rgba(21, 23, 29, .55);
+    backdrop-filter: blur(4px);
+  }
+
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(10px) scale(.985); }
+  }
+
+  .v-head {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 16px 14px 20px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .v-head .name { font-size: 15px; }
+
+  .v-head a, .v-head button {
+    font: 500 13px var(--sans);
+    border-radius: 8px;
+    padding: 7px 12px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--ink);
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .v-head a.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+    font-weight: 600;
+  }
+
+  .v-head button.close {
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    font-size: 18px;
+    line-height: 1;
+    color: var(--muted);
+  }
+
+  .v-paper {
+    position: relative;
+    aspect-ratio: auto;
+    border-bottom: 0;
+    border-right: 1px solid var(--line);
+  }
+
+  .v-paper img { padding: 40px; }
+
+  .v-src {
+    margin: 0;
+    padding: 18px 20px;
+    overflow: auto;
+    font: 12.5px/1.65 var(--mono);
+    color: var(--editor-ink);
+    background: var(--editor);
+    white-space: pre;
+    tab-size: 2;
+  }
+
+  /* ---------- Footer ---------- */
+
+  footer {
+    padding: 8px 0 40px;
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  footer a { color: inherit; }
+
+  @media (max-width: 860px) {
+    .hero h1 { font-size: 44px; }
+    dialog[open] {
+      grid-template-columns: 1fr;
+      grid-template-rows: auto minmax(0, 1fr) minmax(0, 1fr);
+    }
+    .v-paper { border-right: 0; border-bottom: 1px solid var(--line); }
+  }
+
+  @media (max-width: 640px) {
+    header { flex-direction: column; align-items: flex-start; gap: 10px; }
+    .wrap { padding: 0 18px; }
+    .v-head #v-cmd, .v-head .long { display: none; }
+  }
+</style>
+</head>
+
+<body>
+  <div class="wrap">
+    <header>
+      <a class="brand" href="/all.html">
+        <span class="mark"><b>mp</b>resty</span>
+        <span class="sub">Gallery</span>
+      </a>
+      <nav>
+        <a href="/tutorial.html">Tutorial</a>
+        <a href="/exemples.html">Examples</a>
+        <a href="/preview.html" class="cta">Preview →</a>
+      </nav>
+    </header>
+
+    <div class="hero">
+      <div>
+        <h1>Gallery</h1>
+        <p>Figures written in MetaPost, Graphviz and TikZ, kept as source and
+           rendered to SVG by mpresty when the page is served. Click a figure
+           to see it with its source.</p>
+      </div>
+      <div class="filters" role="group" aria-label="Show engine">
+        <button type="button" data-filter="all" aria-pressed="true">All <span class="n" data-count="all"></span></button>
+        <button type="button" data-filter="metapost" data-engine="metapost" aria-pressed="false"><span class="dot"></span>MetaPost <span class="n" data-count="metapost"></span></button>
+        <button type="button" data-filter="graphviz" data-engine="graphviz" aria-pressed="false"><span class="dot"></span>Graphviz <span class="n" data-count="graphviz"></span></button>
+        <button type="button" data-filter="tikz" data-engine="tikz" aria-pressed="false"><span class="dot"></span>TikZ <span class="n" data-count="tikz"></span></button>
+      </div>
+    </div>
+
+    <section data-engine="metapost">
+      <div class="section-head">
+        <span class="dot"></span><h2>MetaPost</h2><span class="rule"></span><span class="count"></span>
+      </div>
+      <div class="grid">
+        <figure class="fig" tabindex="0" data-src="/source/newton.mp" data-cmd="mpost">
+          <div class="paper"><img src="/source/newton.mp" alt="newton.mp"></div>
+          <figcaption><span class="name">newton<span class="ext">.mp</span></span><span class="cmd">mpost</span></figcaption>
+        </figure>
+        <figure class="fig" tabindex="0" data-src="/source/rgb.mp" data-cmd="mpost">
+          <div class="paper"><img src="/source/rgb.mp" alt="rgb.mp"></div>
+          <figcaption><span class="name">rgb<span class="ext">.mp</span></span><span class="cmd">mpost</span></figcaption>
+        </figure>
+        <figure class="fig" tabindex="0" data-src="/source/tree.mp" data-cmd="mpost">
+          <div class="paper"><img src="/source/tree.mp" alt="tree.mp"></div>
+          <figcaption><span class="name">tree<span class="ext">.mp</span></span><span class="cmd">mpost</span></figcaption>
+        </figure>
+        <figure class="fig" tabindex="0" data-src="/source/triangle.mp" data-cmd="mpost">
+          <div class="paper"><img src="/source/triangle.mp" alt="triangle.mp"></div>
+          <figcaption><span class="name">triangle<span class="ext">.mp</span></span><span class="cmd">mpost</span></figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section data-engine="graphviz">
+      <div class="section-head">
+        <span class="dot"></span><h2>Graphviz</h2><span class="rule"></span><span class="count"></span>
+      </div>
+      <div class="grid">
+        <figure class="fig" tabindex="0" data-src="/source/dot.gv" data-cmd="dot">
+          <div class="paper"><img src="/source/dot.gv" cmd="dot" alt="dot.gv"></div>
+          <figcaption><span class="name">dot<span class="ext">.gv</span></span><span class="cmd">dot</span></figcaption>
+        </figure>
+        <figure class="fig" tabindex="0" data-src="/source/root.gv" data-cmd="sfdp">
+          <div class="paper"><img src="/source/root.gv" cmd="sfdp" alt="root.gv"></div>
+          <figcaption><span class="name">root<span class="ext">.gv</span></span><span class="cmd">sfdp</span></figcaption>
+        </figure>
+        <figure class="fig" tabindex="0" data-src="/source/datastruct.gv" data-cmd="dot">
+          <div class="paper"><img src="/source/datastruct.gv" cmd="dot" alt="datastruct.gv"></div>
+          <figcaption><span class="name">datastruct<span class="ext">.gv</span></span><span class="cmd">dot</span></figcaption>
+        </figure>
+        <figure class="fig" tabindex="0" data-src="/source/siblings.gv" data-cmd="neato">
+          <div class="paper"><img src="/source/siblings.gv" cmd="neato" alt="siblings.gv"></div>
+          <figcaption><span class="name">siblings<span class="ext">.gv</span></span><span class="cmd">neato</span></figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section data-engine="tikz">
+      <div class="section-head">
+        <span class="dot"></span><h2>TikZ</h2><span class="rule"></span><span class="count"></span>
+      </div>
+      <div class="grid">
+        <figure class="fig" tabindex="0" data-src="/source/unitcircle.tikz" data-cmd="latex">
+          <div class="paper"><img src="/source/unitcircle.tikz" alt="unitcircle.tikz"></div>
+          <figcaption><span class="name">unitcircle<span class="ext">.tikz</span></span><span class="cmd">latex</span></figcaption>
+        </figure>
+        <figure class="fig" tabindex="0" data-src="/source/sincos.tikz" data-cmd="latex">
+          <div class="paper"><img src="/source/sincos.tikz" alt="sincos.tikz"></div>
+          <figcaption><span class="name">sincos<span class="ext">.tikz</span></span><span class="cmd">latex</span></figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <footer>
+      Every figure above is an <code>img</code> whose <code>src</code> names a source
+      file; mpresty renders it once and serves the cached SVG after that.
+      Add <code>?debug</code> to the address to render them all afresh.
+    </footer>
+  </div>
+
+  <dialog id="viewer" aria-label="Figure">
+    <div class="v-head">
+      <span class="dot" id="v-dot"></span>
+      <span class="name" id="v-name"></span>
+      <span class="cmd" id="v-cmd"></span>
+      <a class="primary" id="v-try" href="/preview.html"><span class="long">Open in </span>Preview</a>
+      <button type="button" class="close" id="v-close" aria-label="Close">×</button>
+    </div>
+    <div class="paper v-paper"><img id="v-img" alt=""></div>
+    <pre class="v-src" id="v-src"></pre>
+  </dialog>
+
+<script>
+(() => {
+  const engineOf = { mp: "metapost", gv: "graphviz", tikz: "tikz" };
+  const ext = src => src.slice(src.lastIndexOf(".") + 1);
+
+  // Counts and colours, from the figures themselves.
+  const figs = [...document.querySelectorAll(".fig")];
+  figs.forEach(f => { f.dataset.engine = engineOf[ext(f.dataset.src)]; });
+  const count = gx => figs.filter(f => gx === "all" || f.dataset.engine === gx).length;
+  document.querySelectorAll("[data-count]").forEach(n => { n.textContent = count(n.dataset.count); });
+  document.querySelectorAll("section[data-engine]").forEach(s => {
+    const n = count(s.dataset.engine);
+    s.querySelector(".count").textContent = n + (n === 1 ? " figure" : " figures");
+  });
+
+  // Filters.
+  const buttons = [...document.querySelectorAll(".filters button")];
+  buttons.forEach(b => b.addEventListener("click", () => {
+    buttons.forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+    document.querySelectorAll("section[data-engine]").forEach(s => {
+      s.hidden = b.dataset.filter !== "all" && s.dataset.engine !== b.dataset.filter;
+    });
+  }));
+
+  // The viewer: the figure large, beside its source.
+  const viewer = document.getElementById("viewer");
+  const vImg = document.getElementById("v-img");
+  const vSrc = document.getElementById("v-src");
+  const vTry = document.getElementById("v-try");
+  let current = null;
+
+  async function open(fig) {
+    const img = fig.querySelector("img");
+    if (!img) return;
+    current = { gx: fig.dataset.engine, cmd: fig.dataset.cmd, code: "" };
+    viewer.dataset.engine = fig.dataset.engine;
+    document.getElementById("v-name").innerHTML = fig.querySelector(".name").innerHTML;
+    document.getElementById("v-cmd").textContent = fig.dataset.cmd;
+    vImg.src = img.currentSrc || img.src;
+    vImg.alt = img.alt;
+    vSrc.textContent = "Loading…";
+    viewer.showModal();
+    try {
+      const r = await fetch(fig.dataset.src);
+      current.code = await r.text();
+      vSrc.textContent = current.code;
+    } catch (_) {
+      vSrc.textContent = "Could not load " + fig.dataset.src;
+    }
+  }
+
+  figs.forEach(f => {
+    f.addEventListener("click", () => open(f));
+    f.addEventListener("keydown", e => {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(f); }
+    });
+  });
+
+  document.getElementById("v-close").addEventListener("click", () => viewer.close());
+  viewer.addEventListener("click", e => { if (e.target === viewer) viewer.close(); });
+
+  // Hand the source to the preview page, which keeps its work in this key.
+  vTry.addEventListener("click", () => {
+    if (current && current.code) {
+      localStorage.setItem("mpresty.preview", JSON.stringify(current));
+    }
+  });
+})();
+</script>
+</body>
 </html>
