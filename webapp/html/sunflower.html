@@ -1,40 +1,571 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-<title>Sunflower</title>
-<script src='https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.5/MathJax.js?config=TeX-MML-AM_CHTML' async>
-MathJax.Hub.Config({
-  tex2jax: {
-    inlineMath: [['$','$'], ['\\(','\\)']],
-    processEscapes: true
-  }
-});
-</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sunflower · mpresty</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css"
+  integrity="sha384-WwGtaC6ywCHxA5cstpj/3+xIZvTez8dq2IcBQaXRkenHZ7FVVq1ZROtURwfbtTlG" crossorigin="anonymous">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.js"
+  integrity="sha384-a1WQdjRj162i159OYq041X6I4K8NenkrI09LlPmiHg0YOb7CR+wJOraXwK9abpnE" crossorigin="anonymous"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/contrib/auto-render.min.js"
+  integrity="sha384-bjyGPfbij8/NDKJhSGZNP/khQVgtHUE5exjm4Ydllo42FwIgYsdLO2lXGmRBf5Mz" crossorigin="anonymous"
+  onload="renderMathInElement(document.body, {
+    delimiters: [
+      { left: '$$', right: '$$', display: true },
+      { left: '$', right: '$', display: false },
+      { left: '\\(', right: '\\)', display: false }
+    ],
+    throwOnError: false
+  })"></script>
 <style>
-body {
-  width: 40em;
-  margin: 0 auto;
-}
-img { padding: 15px; }
+  :root {
+    --bg: #f4f2ec;
+    --surface: #ffffff;
+    --ink: #1d2027;
+    --text: #33363d;
+    --muted: #6b6f78;
+    --line: #e3e0d7;
+    --accent: #2f5bd3;
+    --editor: #15171d;
+    --editor-ink: #e8e4da;
+    --editor-gutter: #565b66;
+    --editor-line: #262932;
+    --mp: #2f5bd3;
+    --sun: #c98a12;
+    --radius: 16px;
+    --shadow: 0 1px 2px rgba(20, 22, 28, .06), 0 8px 24px rgba(20, 22, 28, .06);
+    --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+    --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  }
+
+  * { box-sizing: border-box; }
+
+  html { scroll-behavior: smooth; scroll-padding-top: 24px; }
+
+  body {
+    margin: 0;
+    font: 15px/1.65 var(--sans);
+    color: var(--text);
+    background:
+      radial-gradient(1100px 600px at 90% -10%, rgba(201, 138, 18, .09), transparent 60%),
+      radial-gradient(900px 500px at -10% 40%, rgba(47, 91, 211, .05), transparent 60%),
+      var(--bg);
+    background-attachment: fixed;
+  }
+
+  .wrap {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 0 28px;
+  }
+
+  /* ---------- Header ---------- */
+
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    padding: 18px 0;
+  }
+
+  .brand {
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+    color: var(--ink);
+    text-decoration: none;
+  }
+
+  .brand .mark {
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 28px;
+    letter-spacing: -.01em;
+    line-height: 1;
+  }
+
+  .brand .mark b { font-weight: 600; color: var(--accent); }
+
+  .brand .sub {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--muted);
+    padding-left: 14px;
+    border-left: 1px solid var(--line);
+  }
+
+  header nav { display: flex; gap: 4px; flex-wrap: wrap; }
+
+  header nav a {
+    color: var(--muted);
+    text-decoration: none;
+    font: 500 14px var(--sans);
+    padding: 6px 12px;
+    border-radius: 999px;
+    transition: background .15s, color .15s;
+  }
+
+  header nav a:hover { color: var(--ink); background: rgba(29, 32, 39, .06); }
+  header nav a.cta { color: var(--accent); }
+
+  /* ---------- Hero ---------- */
+
+  .hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 330px;
+    gap: 40px;
+    align-items: end;
+    padding: 44px 0 40px;
+  }
+
+  .kicker {
+    font: 600 12px var(--sans);
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--sun);
+  }
+
+  .hero h1 {
+    margin: 10px 0 0;
+    font: italic 400 76px/1 var(--serif);
+    letter-spacing: -.025em;
+    color: var(--ink);
+  }
+
+  .lede {
+    max-width: 34em;
+    margin: 18px 0 0;
+    font: 19px/1.55 var(--serif);
+    color: var(--text);
+  }
+
+  .contents {
+    margin: 0;
+    padding: 8px;
+    list-style: none;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    box-shadow: var(--shadow);
+    counter-reset: essay;
+  }
+
+  .contents .cap {
+    display: block;
+    padding: 8px 12px 6px;
+    font: 600 11px var(--sans);
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .contents a {
+    display: grid;
+    grid-template-columns: 28px 1fr auto;
+    align-items: baseline;
+    gap: 6px;
+    padding: 9px 12px;
+    border-radius: 9px;
+    color: var(--ink);
+    text-decoration: none;
+    transition: background .15s;
+  }
+
+  .contents a:hover { background: #f7f6f2; }
+  .contents .n { font: 500 12px var(--mono); color: var(--c); }
+  .contents .t { font: italic 19px/1.2 var(--serif); }
+  .contents .f { font: 500 11px var(--mono); color: var(--muted); }
+
+  /* ---------- Essays ---------- */
+
+  main { max-width: 860px; margin: 0 auto; }
+
+  .essay {
+    margin: 0 0 30px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    overflow: hidden;
+  }
+
+  .essay-head {
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+    padding: 30px 48px 0;
+  }
+
+  .essay-head .n {
+    font: 500 12px var(--mono);
+    color: var(--c);
+    background: color-mix(in srgb, var(--c) 10%, white);
+    padding: 3px 9px;
+    border-radius: 999px;
+    transform: translateY(-6px);
+  }
+
+  .essay-head h2 {
+    margin: 0;
+    font: italic 400 40px/1.1 var(--serif);
+    letter-spacing: -.015em;
+    color: var(--ink);
+  }
+
+  .prose {
+    padding: 18px 48px 30px;
+    font: 18px/1.7 var(--serif);
+    color: #2b2e35;
+  }
+
+  .prose p { margin: 0 0 16px; }
+  .prose p:last-child { margin-bottom: 0; }
+
+  .katex { font-size: 1.08em; }
+  .katex-display { margin: .7em 0; }
+
+  .prose code {
+    font: 500 14px var(--mono);
+    color: var(--ink);
+    background: #f4f2ec;
+    padding: 1px 6px;
+    border-radius: 5px;
+  }
+
+  .formula {
+    margin: 22px 0;
+    padding: 4px 18px;
+    border-left: 3px solid color-mix(in srgb, var(--c) 55%, white);
+    background: linear-gradient(90deg, color-mix(in srgb, var(--c) 6%, white), transparent 80%);
+    border-radius: 0 10px 10px 0;
+    overflow-x: auto;
+  }
+
+  #sunflower { --c: var(--sun); }
+  #euler { --c: var(--mp); }
+  #desargues { --c: #8a3fb8; }
+
+  /* ---------- Figure plates ---------- */
+
+  .plate {
+    margin: 0;
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .paper {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 300px;
+    padding: 40px 28px;
+    background-color: #ffffff;
+    background-image:
+      linear-gradient(#e6ebf3 1px, transparent 1px),
+      linear-gradient(90deg, #e6ebf3 1px, transparent 1px),
+      linear-gradient(#f2f4f8 1px, transparent 1px),
+      linear-gradient(90deg, #f2f4f8 1px, transparent 1px);
+    background-size: 60px 60px, 60px 60px, 12px 12px, 12px 12px;
+    background-position: -1px -1px;
+  }
+
+  .paper img {
+    display: block;
+    width: 100%;
+    height: auto;
+    padding: 0;
+    mix-blend-mode: multiply;
+    object-fit: contain;
+  }
+
+  #sunflower .paper img { max-width: 340px; }
+  #euler .paper img { max-width: 420px; }
+  #desargues .paper img { max-width: 640px; }
+
+  .paper pre {
+    margin: 0;
+    width: 100%;
+    padding: 14px 16px;
+    white-space: pre-wrap;
+    font: 12px/1.6 var(--mono);
+    color: #7a1f17 !important;
+    background: #fff6f5;
+    border: 1px solid #f3c9c4;
+    border-left: 4px solid #c2372c;
+    border-radius: 10px;
+  }
+
+  figcaption {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 12px 16px 12px 48px;
+    background: #fbfaf7;
+    border-top: 1px solid var(--line);
+  }
+
+  figcaption .label {
+    font: 600 11px var(--sans);
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--c);
+    white-space: nowrap;
+  }
+
+  figcaption .text {
+    margin-right: auto;
+    font: italic 16px/1.35 var(--serif);
+    color: var(--ink);
+  }
+
+  figcaption button, figcaption a.try {
+    font: 500 13px var(--sans);
+    border-radius: 8px;
+    padding: 6px 11px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--ink);
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background .15s;
+  }
+
+  figcaption button:hover { background: #f4f2ec; }
+  figcaption button[aria-expanded="true"] { background: var(--editor); color: var(--editor-ink); border-color: var(--editor); }
+  figcaption a.try { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  figcaption a.try:hover { background: #2a51bd; }
+
+  /* ---------- Code ---------- */
+
+  .pane {
+    display: flex;
+    overflow: auto;
+    background: var(--editor);
+  }
+
+  .pane[hidden] { display: none; }
+
+  .plate .pane { max-height: 480px; }
+
+  .gutter {
+    flex: none;
+    position: sticky;
+    left: 0;
+    min-width: 44px;
+    padding: 16px 10px 16px 14px;
+    text-align: right;
+    font: 12.5px/1.65 var(--mono);
+    color: var(--editor-gutter);
+    background: var(--editor);
+    border-right: 1px solid var(--editor-line);
+    white-space: pre;
+    user-select: none;
+  }
+
+  .pane pre {
+    flex: 1;
+    margin: 0;
+    padding: 16px 18px;
+    font: 12.5px/1.65 var(--mono);
+    color: var(--editor-ink);
+    white-space: pre;
+    tab-size: 2;
+  }
+
+  /* ---------- Euler: a program in five steps ---------- */
+
+  .steps {
+    list-style: none;
+    margin: 6px 0 0;
+    padding: 0;
+    counter-reset: step;
+  }
+
+  .steps > li {
+    position: relative;
+    padding: 0 0 26px 44px;
+    counter-increment: step;
+  }
+
+  .steps > li::before {
+    content: counter(step);
+    position: absolute;
+    left: 0;
+    top: 2px;
+    width: 26px;
+    height: 26px;
+    display: grid;
+    place-items: center;
+    font: 600 12px var(--sans);
+    color: #fff;
+    background: var(--c);
+    border-radius: 50%;
+  }
+
+  .steps > li::after {
+    content: "";
+    position: absolute;
+    left: 12.5px;
+    top: 34px;
+    bottom: 6px;
+    width: 1px;
+    background: var(--line);
+  }
+
+  .steps > li:last-child { padding-bottom: 0; }
+  .steps > li:last-child::after { display: none; }
+
+  .steps p { margin: 0 0 12px; }
+
+  .steps .pane {
+    border-radius: 10px;
+    box-shadow: 0 1px 2px rgba(20, 22, 28, .08);
+  }
+
+  .running {
+    margin: 26px 0 0;
+    font: 14px/1.5 var(--sans);
+    color: var(--muted);
+  }
+
+  /* ---------- Desargues: the construction ---------- */
+
+  .construction {
+    list-style: none;
+    margin: 0 0 4px;
+    padding: 0;
+    counter-reset: c;
+  }
+
+  .construction li {
+    position: relative;
+    padding: 9px 0 9px 44px;
+    border-top: 1px dashed var(--line);
+    counter-increment: c;
+  }
+
+  .construction li:first-child { border-top: 0; }
+
+  .construction li::before {
+    content: counter(c);
+    position: absolute;
+    left: 0;
+    top: 11px;
+    width: 26px;
+    height: 26px;
+    display: grid;
+    place-items: center;
+    font: 600 12px var(--sans);
+    color: var(--c);
+    border: 1.5px solid color-mix(in srgb, var(--c) 55%, white);
+    border-radius: 50%;
+  }
+
+  .construction li.thm {
+    margin-top: 10px;
+    padding: 14px 18px 14px 44px;
+    border: 0;
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--c) 7%, white);
+    color: var(--ink);
+  }
+
+  .construction li.thm::before {
+    content: "∴";
+    left: 12px;
+    top: 15px;
+    width: auto;
+    height: auto;
+    border: 0;
+    font: 600 20px/1 var(--serif);
+  }
+
+  footer {
+    max-width: 860px;
+    margin: 0 auto;
+    padding: 10px 0 52px;
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  @media (max-width: 900px) {
+    .hero { grid-template-columns: 1fr; gap: 26px; }
+  }
+
+  @media (max-width: 640px) {
+    .wrap { padding: 0 14px; }
+    header { flex-direction: column; align-items: flex-start; gap: 10px; }
+    .hero h1 { font-size: 54px; }
+    .lede { font-size: 17px; }
+    .essay-head { padding: 24px 22px 0; }
+    .essay-head h2 { font-size: 32px; }
+    .prose { padding: 14px 22px 24px; font-size: 17px; }
+    figcaption { flex-wrap: wrap; padding-left: 22px; }
+    figcaption .text { flex-basis: 100%; order: -1; }
+    figcaption .label { order: -2; flex-basis: 100%; }
+    .paper { min-height: 220px; padding: 28px 16px; }
+    .steps > li { padding-left: 38px; }
+  }
 </style>
 </head>
-  
+
 <body>
-    
-<h2>Sunflower</h2>
+<div class="wrap">
+  <header>
+    <a class="brand" href="/sunflower.html">
+      <span class="mark"><b>mp</b>resty</span>
+      <span class="sub">Sunflower</span>
+    </a>
+    <nav>
+      <a href="/tutorial.html">Tutorial</a>
+      <a href="/exemples.html">Examples</a>
+      <a href="/all.html">Gallery</a>
+      <a href="/preview.html" class="cta">Preview →</a>
+    </nav>
+  </header>
 
-<p>
-  Figure 16 shows a pattern of dots arranged in the way that sunflower florets
-  develop. The model for sunflower development was proposed in 1979 by
-  H. Vogel. The position of the $n$th floret is given in polar coordinates
-  by $$r=k\sqrt n,\quad\theta={2\pi\over\phi^2}n$$ where $k$ determines
-  the scale and $\phi={1\over2}(1+\sqrt5)$ is the golden ratio.
-</p>
+  <div class="hero">
+    <div>
+      <div class="kicker">MetaPost · Three small figures</div>
+      <h1>Sunflower</h1>
+      <p class="lede">A seed head, the error of a single Euler step, and a theorem
+        of projective geometry, each drawn in a handful of lines of MetaPost and
+        rendered while this page is served.</p>
+    </div>
+    <nav class="contents" aria-label="Contents">
+      <span class="cap">In this page</span>
+      <a href="#sunflower" style="--c: var(--sun)"><span class="n">01</span><span class="t">Sunflower</span><span class="f">Fig. 16</span></a>
+      <a href="#euler" style="--c: var(--mp)"><span class="n">02</span><span class="t">Euler Integration</span><span class="f">Fig. 12</span></a>
+      <a href="#desargues" style="--c: #8a3fb8"><span class="n">03</span><span class="t">Desargues' Theorem</span><span class="f">Fig. 20</span></a>
+    </nav>
+  </div>
 
-<hr>
-<center>
-<table><tr><td>
-<metapost width="250">
+  <main>
+
+<!-- Sunflower -->
+<article class="essay" id="sunflower">
+  <div class="essay-head"><span class="n">01</span><h2>Sunflower</h2></div>
+  <div class="prose">
+    <p>
+      Figure 16 shows a pattern of dots arranged in the way that sunflower florets
+      develop. The model for sunflower development was proposed in 1979 by
+      H. Vogel. The position of the $n$th floret is given in polar coordinates by
+    </p>
+    <div class="formula">$$r=k\sqrt n,\quad\theta={2\pi\over\phi^2}n$$</div>
+    <p>
+      where $k$ determines the scale and $\phi={1\over2}(1+\sqrt5)$ is the golden ratio.
+    </p>
+  </div>
+
+  <figure class="plate" data-src="/source/sunflower.mp">
+    <div class="paper">
+<metapost width="250" alt="Florets of a sunflower head">
 beginfig(1)
 phisq = (0.5*(1+sqrt(5)))**2;
 for n = 1 upto 1000:
@@ -44,101 +575,197 @@ for n = 1 upto 1000:
 endfor;
 endfig
 </metapost>
-</td></tr></table>
-<p>Figure 16: Position of florets in the head of a sunflower</p>
-</center>
-<hr>
+    </div>
+    <figcaption>
+      <span class="label">Figure 16</span>
+      <span class="text">Position of florets in the head of a sunflower</span>
+    </figcaption>
+  </figure>
 
-<p>
-  Programming Vogel's formula in MetaPost is straightforward but for one small
-  problem. Since MetaPost uses degrees, we actually need $\theta={360^\circ
-  \over\phi^2}$ and, as $n$ gets large, the numerical values exceed
-  MetaPost's limit of 4096. Consequently, we compute $\theta$ using
-  "whole turns" (multiples of 360${}^\circ$ as the unit, and use mod 1 to bring
-  the result into the interval $[0, 1).$ We can then safely multiply this
-  value by 360 to obtain the desired angle.
-</p>
+  <div class="prose">
+    <p>
+      Programming Vogel's formula in MetaPost is straightforward but for one small
+      problem. Since MetaPost uses degrees, we actually need $\theta={360^\circ
+      \over\phi^2}n$ and, as $n$ gets large, the numerical values exceed
+      MetaPost's limit of 4096. Consequently, we compute $\theta$ using
+      "whole turns" (multiples of 360${}^\circ$) as the unit, and use <code>mod 1</code>
+      to bring the result into the interval $[0, 1).$ We can then safely multiply this
+      value by 360 to obtain the desired angle.
+    </p>
+  </div>
+</article>
 
-<h2>Euler Integration</h2>
+<!-- Euler Integration -->
+<article class="essay" id="euler">
+  <div class="essay-head"><span class="n">02</span><h2>Euler Integration</h2></div>
+  <div class="prose">
+    <p>
+      The goal of this example is to obtain a figure like Figure 12 illustrating the
+      error, $e$, of first-order Euler integration. If $f'$ is the derivative of $f$:
+    </p>
+    <div class="formula">$$f(x+\Delta x)\approx f(x)+f'(x)\Delta x$$</div>
+  </div>
 
-<p>
-  The goal this example is to obtain a figure like Figure 12 illustrating the
-  error, $e$, of first-order Euler integration. If $f'$ is the derivative of $f$:
-  $$f(x+\Delta x)\approx f(x)+f'(x)\Delta x $$
-</p>
+  <figure class="plate" data-src="/source/euler.mp">
+    <div class="paper">
+      <img width="250" src="/source/euler.mp" alt="The error of one Euler step">
+    </div>
+    <figcaption>
+      <span class="label">Figure 12</span>
+      <span class="text">Euler Integration</span>
+    </figcaption>
+  </figure>
 
-<hr>
-<center>
-<table><tr><td>
-<img width="250" src="/source/euler.mp">
-</td></tr></table>
-<p>Figure 12: Euler Integration
-</center>
-<hr>
+  <div class="prose">
+    <ol class="steps">
+      <li>
+        <p>The first step is to draw a suitable path. A Bézier curve is the simplest to
+          generate with MetaPost:</p>
+<pre class="code">path c;
+c = (0,0){dir 0} .. (150,100);
+draw c;</pre>
+      </li>
+      <li>
+        <p>Next, we choose a point on the path, $P_1$:</p>
+<pre class="code">t := 0.4;
+pair P[];
+P1 = point t of c;</pre>
+      </li>
+      <li>
+        <p>The value of $\Delta x$ is arbitrary, but we should choose a value large enough
+          to make the diagram readable. We can then compute $\Delta y$ using the direction
+          (i.e., slope) of the path at $t$.</p>
+<pre class="code">dx := 60;
+(dx, dy) = whatever * direction t of c;</pre>
+      </li>
+      <li>
+        <p>With $\Delta x$ and $\Delta y$ known, we can locate the other points that we
+          need. $P_4$ is not labelled in Figure 12; it is the third vertex of the triangle
+          with hypotenuse $P_1P_3.$</p>
+<pre class="code">P4 = P1 + (dx, 0);
+P3 = P4 + (0, dy);
+P2 = c intersectionpoint (P4 -- P4+(0,100));</pre>
+      </li>
+      <li>
+        <p>All that remains is to draw the lines and label the points and lengths:</p>
+<pre class="code">draw P1--P4--P2;
+draw P1--P3;
+dotlabel.ulft(btex $P_1$ etex, P1);
+dotlabel.ulft(btex $P_2$ etex, P2);
+dotlabel.rt(btex $P_3$ etex, P3);
+label.bot(btex $\Delta x$ etex, 0.5[P1,P4]);
+label.rt(btex $\Delta y$ etex, 0.5[P4,P3]);
+label.rt(btex $e$ etex, 0.5[P3,P2]);</pre>
+      </li>
+    </ol>
+    <p class="running">The five pieces are one program; the line numbers run on from
+      step to step. Put them between <code>beginfig(1)</code> and <code>endfig</code>,
+      or press <b>Try it</b> under the figure.</p>
+  </div>
+</article>
 
-The first step is to draw a suitable path. A B ́ezier curve is the simplest to
-generate with MetaPost:
-<pre>
-  path c;
-  c = (0,0)dir 0 ..  (150,100);
-  draw c;
-</pre>
-Next, we choose a point on the path, $P_1:$
-<pre>
-  t := 0.4;
-  pair P[];
-  P1 = point t of c;
-</pre>
-The value of $\Delta x$ is arbitrary, but we should choose a value large enough
-to make the diagram readable. We can then compute $\Delta y$ using the direction
-(i.e., slope) of the path at $t$.
-<pre>
-  dx := 60;
-  (dx, dy) = whatever * direction t of c;
-</pre>
-With $\Delta x$ and $\Delta y$ known, we can locate the other points that we
-need. $P_4$ is not labelled in Figure 12; it is the third vertex of the triangle
-with hypotenuse $P_1P_3.$
-<pre>
-  P4 = P1 + (dx, 0);
-  P3 = P4 + (0, dy);
-  P2 = c intersectionpoint (P4 -- P4+(0,100));  
-</pre>
-All that remains is to draw the lines and label the points and lengths:
-<pre>
-  draw P1--P4--P2;
-  draw P1--P3;
-  dotlabel.ulft(btex $P_1$ etex, P1);
-  dotlabel.ulft(btex $P_2$ etex, P2);
-  dotlabel.rt(btex $P_3$ etex, P3);
-  label.bot(btex $\Delta x$ etex, 0.5[P1,P4]);
-  label.rt(btex $\Delta y$ etex, 0.5[P4,P3]);
-  label.rt(btex $e$ etex, 0.5[P3,P2]);
-</pre>
+<!-- Desargues' Theorem -->
+<article class="essay" id="desargues">
+  <div class="essay-head"><span class="n">03</span><h2>Desargues' Theorem</h2></div>
+  <div class="prose">
+    <p>Figure 20 is obtained by the following construction.</p>
+    <ol class="construction">
+      <li>Choose a centre of projection, $O.$</li>
+      <li>Draw a triangle, $A_1B_1C_1.$</li>
+      <li>Draw the lines $OA_1$, $OB_1$, and $OC_1.$</li>
+      <li>Draw another triangle, $A_2B_2C_2$, with the same centre of projection.
+        That is $A_2$ lies on $OA_1$, etc.</li>
+      <li>Find the points of intersection of corresponding sides of the triangles.
+        For example, $B_1C_1$ and $B_2C_2$ intersect at $P_1.$</li>
+      <li class="thm">Desargues’ Theorem states that the three points of intersection, $P_1$,
+        $P_2$, and $P_3$, are collinear.</li>
+    </ol>
+  </div>
 
-<h2>Desargue's Theorem</h2>
+  <figure class="plate" data-src="/source/desargue.mp">
+    <div class="paper">
+      <img width="450" src="/source/desargue.mp" alt="Desargues' configuration">
+    </div>
+    <figcaption>
+      <span class="label">Figure 20</span>
+      <span class="text">Desargues' Theorem</span>
+    </figcaption>
+  </figure>
+</article>
 
-Figure 20 is obtained by the following construction.
-<ul>
-  <li>Choose a centre of projection, $O.$</li>
-  <li>Draw a triangle, $A_1B_1C_1.$</li>
-  <li>Draw the lines $OA_1$, $OA_2$, and $OA_3.$</li>
-  <li>Draw another triangle, $A_2B_2C_2$, with the same centre of projection.
-    That is $A_2$ lies on $OA_1$, etc.</li>
-  <li>Find the points of intersection of corresponding sides of the triangles.
-    For example, $B_1C_1$ and $B_2C_2$ intersect at $P_1.$</li>
-  <li>Desargues’ Theorem states that the three points of intersection, $P_1$,
-    $P_2$, and $P_3$, are collinear.</li>
-</ul>
+  </main>
 
-<hr>
-<center>
-<table><tr><td>
-<img width="450" src="/source/desargue.mp">
-</td></tr></table>
-<p>Figure 20: Desargue's Theorem
-</center>
-<hr>
+  <footer>
+    The figures are drawn from MetaPost source by mpresty when the page is
+    served; figure numbers follow the text these essays come from.
+  </footer>
+</div>
 
+<script>
+  // A dark pane with a line-number gutter; |start| lets a program run on
+  // across several panes.
+  const pane = (code, start = 1) => {
+    const div = document.createElement("div");
+    div.className = "pane";
+    const gutter = document.createElement("div");
+    gutter.className = "gutter";
+    gutter.setAttribute("aria-hidden", "true");
+    const lines = code.split("\n").length;
+    gutter.textContent = Array.from({ length: lines }, (_, i) => i + start).join("\n");
+    const pre = document.createElement("pre");
+    pre.textContent = code;
+    div.append(gutter, pre);
+    return { div, lines };
+  };
+
+  // Euler's five steps are one program.
+  let line = 1;
+  document.querySelectorAll("pre.code").forEach(pre => {
+    const { div, lines } = pane(pre.textContent.replace(/\s+$/, ""), line);
+    line += lines;
+    pre.replaceWith(div);
+  });
+
+  // Each figure gets a Source toggle and a Try it button.
+  document.querySelectorAll("figure.plate").forEach(fig => {
+    const cap = fig.querySelector("figcaption");
+    const src = fig.dataset.src;
+    let code = null;
+    const load = async () => {
+      if (code === null) code = (await (await fetch(src)).text()).replace(/\s+$/, "");
+      return code;
+    };
+
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.textContent = "Source";
+    btn.setAttribute("aria-expanded", "false");
+    let shown = null;
+    btn.addEventListener("click", async () => {
+      if (!shown) {
+        shown = pane(await load()).div;
+        fig.append(shown);
+      } else {
+        shown.hidden = !shown.hidden;
+      }
+      btn.setAttribute("aria-expanded", String(!shown.hidden));
+    });
+
+    const tryit = document.createElement("a");
+    tryit.className = "try";
+    tryit.href = "/preview.html";
+    tryit.textContent = "Try it";
+    tryit.addEventListener("click", async e => {
+      e.preventDefault();
+      try {
+        localStorage.setItem("mpresty.preview",
+          JSON.stringify({ gx: "metapost", cmd: "mpost", code: await load() }));
+      } catch (_) { /* the preview opens with what it had */ }
+      location.href = "/preview.html";
+    });
+
+    cap.append(btn, tryit);
+  });
+</script>
 </body>
 </html>
