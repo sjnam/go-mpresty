@@ -1,55 +1,636 @@
-<html>
-  <head>
-    <style>
-      body { width: 50em; margin: 0 auto; }
-      img  { padding: 5px; }
-    </style>
-  </head>
-  <body>
-    <h3>Metapost 32 figures</h3>
-    <img src="/source/cercles.mp" width="180">
-    <img src="/source/circle.mp" width="180">
-    <img src="/source/desargue.mp" width="180">
-    <img src="/source/euler.mp" width="180">
-    <img src="/source/hilbert.mp" width="180">
-    <img src="/source/hpath.mp" width="180">
-    <img src="/source/newton.mp" width="180">
-    <img src="/source/rgb.mp" width="180">
-    <img src="/source/tree.mp" width="180">
-    <img src="/source/triangle.mp" width="180">
-    <img src="/source/tsquare.mp" width="180">
-    <img src="/source/olimpiad.mp" width="180">
-    <img src="/source/helix.mp" width="180">
-    <img src="/source/hashtable.mp" width="180">
-    <img src="/source/arrow.mp" width="180">
-    <img src="/source/sunflower.mp" width="180">
-    <img src="/source/innercircles.mp" width="180">
-    <img src="/source/crgb.mp" width="180">
-    <img src="/source/koch.mp" width="180">
-    <img src="/source/cccurve.mp" width="180">
-    <img src="/source/3dg.mp" width="180">
-    <img src="/source/pencircle.mp" width="180">
-    <img src="/source/tile.mp" width="180">
-    <img src="/source/riemann.mp" width="180">
-    <img src="/source/ForSuffixes.mp" width="180">
-    <img src="/source/GraphSqrt.mp" width="180">
-    <img src="/source/bird.mp" width="180">
-    <img src="/source/Paths.mp" width="180">
-    <img src="/source/StringLabels.mp" width="180">
-    <img src="/source/TeXLabels.mp" width="180">
-    <img src="/source/Times.mp" width="180">
-    <img src="/source/integ.mp" width="180">
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Benchmark · mpresty</title>
+<style>
+  :root {
+    --bg: #f4f2ec;
+    --surface: #ffffff;
+    --ink: #1d2027;
+    --text: #33363d;
+    --muted: #6b6f78;
+    --line: #e3e0d7;
+    --accent: #2f5bd3;
+    --editor: #15171d;
+    --editor-ink: #e8e4da;
+    --ok: #1f8a4c;
+    --warn: #c47a12;
+    --mp: #2f5bd3;
+    --gv: #1f8a4c;
+    --tz: #d9622b;
+    --radius: 16px;
+    --shadow: 0 1px 2px rgba(20, 22, 28, .06), 0 8px 24px rgba(20, 22, 28, .06);
+    --shadow-lift: 0 2px 4px rgba(20, 22, 28, .06), 0 18px 40px rgba(20, 22, 28, .12);
+    --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+    --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  }
 
-    <h3>Graphviz 4 figures</h3>
-    <img src="/source/dot.gv" cmd="dot" width="180">
-    <img src="/source/root.gv" cmd="sfdp" width="180">
-    <img src="/source/datastruct.gv" cmd="dot" width="180">
-    <img src="/source/siblings.gv" cmd="neato" width="180">
+  * { box-sizing: border-box; }
 
-    <h3>TikZ 3 figures</h3>
-    <img src="/source/unitcircle.tikz" width="180">
-    <img src="/source/Circles.tikz" width="180">
-    <img src="/source/sincos.tikz" width="180">
-  </body>
+  body {
+    margin: 0;
+    font: 14px/1.5 var(--sans);
+    color: var(--text);
+    background:
+      radial-gradient(1200px 600px at 85% -10%, rgba(47, 91, 211, .07), transparent 60%),
+      radial-gradient(900px 500px at -10% 40%, rgba(217, 98, 43, .05), transparent 60%),
+      var(--bg);
+    background-attachment: fixed;
+  }
 
+  .wrap {
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: 0 28px;
+  }
+
+  /* ---------- Header ---------- */
+
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    padding: 18px 0;
+  }
+
+  .brand {
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+    color: var(--ink);
+    text-decoration: none;
+  }
+
+  .brand .mark {
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 28px;
+    letter-spacing: -.01em;
+    line-height: 1;
+  }
+
+  .brand .mark b { font-weight: 600; color: var(--accent); }
+
+  .brand .sub {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--muted);
+    padding-left: 14px;
+    border-left: 1px solid var(--line);
+  }
+
+  header nav { display: flex; gap: 4px; }
+
+  header nav a {
+    color: var(--muted);
+    text-decoration: none;
+    font-weight: 500;
+    padding: 6px 12px;
+    border-radius: 999px;
+    transition: background .15s, color .15s;
+  }
+
+  header nav a:hover { color: var(--ink); background: rgba(29, 32, 39, .06); }
+  header nav a.cta { color: var(--accent); }
+
+  /* ---------- Hero ---------- */
+
+  .hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 560px);
+    gap: 40px;
+    align-items: center;
+    padding: 36px 0 40px;
+  }
+
+  .hero h1 {
+    margin: 0;
+    font: italic 400 60px/1 var(--serif);
+    letter-spacing: -.02em;
+    color: var(--ink);
+  }
+
+  .hero p {
+    margin: 14px 0 0;
+    max-width: 32em;
+    color: var(--muted);
+    font-size: 15px;
+  }
+
+  .hero p b { color: var(--ink); font-weight: 600; }
+  .hero p code { font: 500 13px var(--mono); color: var(--ink); }
+
+  /* ---------- The result card ---------- */
+
+  .result {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    box-shadow: var(--shadow);
+    overflow: hidden;
+  }
+
+  .result .top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 20px 22px 6px;
+  }
+
+  .label {
+    font: 600 11px var(--sans);
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .mode {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font: 500 12px var(--sans);
+    padding: 4px 10px;
+    border-radius: 999px;
+    color: var(--ok);
+    background: color-mix(in srgb, var(--ok) 10%, white);
+  }
+
+  .mode::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+  .mode.fresh { color: var(--warn); background: color-mix(in srgb, var(--warn) 12%, white); }
+
+  .time {
+    padding: 0 22px;
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    color: var(--ink);
+  }
+
+  .time .big {
+    font: 400 76px/1 var(--serif);
+    letter-spacing: -.03em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .time .unit { font: italic 400 26px var(--serif); color: var(--muted); }
+
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    margin-top: 18px;
+    border-top: 1px solid var(--line);
+  }
+
+  .stat { padding: 14px 22px; }
+  .stat + .stat { border-left: 1px solid var(--line); }
+
+  .stat .v {
+    margin-top: 2px;
+    font: 500 20px var(--mono);
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .stat .v small { font-size: 12px; color: var(--muted); }
+
+  .mix {
+    padding: 14px 22px 16px;
+    border-top: 1px solid var(--line);
+  }
+
+  .bar {
+    display: flex;
+    height: 8px;
+    margin: 8px 0 10px;
+    border-radius: 999px;
+    overflow: hidden;
+    background: #f1efe9;
+  }
+
+  .bar span { display: block; height: 100%; }
+
+  .legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend b { color: var(--ink); font: 500 12px var(--mono); }
+
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex: none;
+    background: var(--c, var(--muted));
+  }
+
+  [data-engine="metapost"] { --c: var(--mp); }
+  [data-engine="graphviz"] { --c: var(--gv); }
+  [data-engine="tikz"] { --c: var(--tz); }
+
+  .history {
+    padding: 14px 22px 16px;
+    border-top: 1px solid var(--line);
+  }
+
+  .history .row { display: flex; justify-content: space-between; align-items: baseline; }
+  .history .row .hint { font-size: 12px; color: var(--muted); }
+
+  .history svg { display: block; width: 100%; height: 64px; margin-top: 10px; }
+  .history .none { margin: 10px 0 0; font-size: 13px; color: var(--muted); }
+
+  .actions {
+    display: flex;
+    gap: 10px;
+    padding: 14px 22px;
+    border-top: 1px solid var(--line);
+    background: #fbfaf7;
+  }
+
+  .actions a {
+    font: 500 13px var(--sans);
+    padding: 8px 14px;
+    border-radius: 9px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--ink);
+    text-decoration: none;
+    transition: background .15s;
+  }
+
+  .actions a:hover { background: #f7f6f2; }
+  .actions a.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  .actions a.primary:hover { background: #2a51bd; }
+
+  /* ---------- Contact sheet ---------- */
+
+  section { padding: 8px 0 34px; }
+
+  .section-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+
+  .section-head h2 {
+    margin: 0;
+    font: 600 13px var(--sans);
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--ink);
+  }
+
+  .section-head .rule { flex: 1; height: 1px; background: var(--line); }
+  .section-head .count { font: 500 12px var(--mono); color: var(--muted); }
+
+  .sheet {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 12px;
+  }
+
+  .tile {
+    margin: 0;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    overflow: hidden;
+    transition: transform .2s ease, box-shadow .2s ease;
+  }
+
+  .tile:hover { transform: translateY(-2px); box-shadow: var(--shadow-lift); }
+
+  .paper {
+    position: relative;
+    aspect-ratio: 1;
+    background-color: #ffffff;
+    background-image:
+      linear-gradient(#edf0f6 1px, transparent 1px),
+      linear-gradient(90deg, #edf0f6 1px, transparent 1px);
+    background-size: 12px 12px;
+    background-position: -1px -1px;
+  }
+
+  .paper img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    padding: 12px;
+    object-fit: contain;
+    mix-blend-mode: multiply;
+  }
+
+  .tile figcaption {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 10px;
+    border-top: 1px solid var(--line);
+    font: 500 11.5px var(--mono);
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+  }
+
+  .tile figcaption .nm { overflow: hidden; text-overflow: ellipsis; }
+  .tile figcaption .ext { color: var(--muted); }
+
+  .sheet > img { width: 100%; height: auto; }
+
+  /* An element the engine could not render arrives as a red pre. */
+  .sheet > pre[style] {
+    grid-column: 1 / -1;
+    margin: 0;
+    padding: 14px 16px;
+    border-radius: 12px;
+    white-space: pre-wrap;
+    font: 12px/1.6 var(--mono);
+    color: #7a1f17 !important;
+    background: #fff6f5;
+    border: 1px solid #f3c9c4;
+    border-left: 4px solid #c2372c;
+  }
+
+  footer {
+    padding: 8px 0 44px;
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  footer code { font: 500 12px var(--mono); color: var(--ink); }
+
+  /* The server appends its timing after the page; the script shows it above. */
+  body > p.elapsed { display: none; }
+
+  @media (max-width: 980px) {
+    .hero { grid-template-columns: 1fr; }
+  }
+
+  @media (max-width: 640px) {
+    header { flex-direction: column; align-items: flex-start; gap: 10px; }
+    .wrap { padding: 0 18px; }
+    .hero h1 { font-size: 44px; }
+    .time .big { font-size: 60px; }
+    .stats { grid-template-columns: 1fr 1fr; }
+    .stat:nth-child(3) { display: none; }
+    .sheet { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
+  }
+</style>
+</head>
+
+<body>
+<div class="wrap">
+  <header>
+    <a class="brand" href="/benchmark.html">
+      <span class="mark"><b>mp</b>resty</span>
+      <span class="sub">Benchmark</span>
+    </a>
+    <nav>
+      <a href="/tutorial.html">Tutorial</a>
+      <a href="/exemples.html">Examples</a>
+      <a href="/all.html">Gallery</a>
+      <a href="/preview.html" class="cta">Preview →</a>
+    </nav>
+  </header>
+
+  <div class="hero">
+    <div>
+      <h1>Benchmark</h1>
+      <p>This page holds <b><span data-total>39</span> figures</b> from all three
+         engines, and the server times how long it takes to turn every one of
+         them into SVG. A figure already rendered is served from the cache;
+         add <code>?debug</code> to render them all afresh, in parallel.</p>
+    </div>
+
+    <div class="result">
+      <div class="top">
+        <span class="label">Server render time</span>
+        <span class="mode" id="mode">cached</span>
+      </div>
+      <div class="time"><span class="big" id="secs">—</span><span class="unit">s</span></div>
+
+      <div class="stats">
+        <div class="stat"><div class="label">Figures</div><div class="v" data-total>39</div></div>
+        <div class="stat"><div class="label">Per figure</div><div class="v" id="per">—</div></div>
+        <div class="stat"><div class="label">Best fresh</div><div class="v" id="best">—</div></div>
+      </div>
+
+      <div class="mix">
+        <div class="label">Engines</div>
+        <div class="bar" id="bar"></div>
+        <div class="legend" id="legend"></div>
+      </div>
+
+      <div class="history">
+        <div class="row"><span class="label">Recent runs</span><span class="hint">this browser · <span id="key-fresh">■</span> fresh · <span id="key-cached">■</span> cached</span></div>
+        <svg id="chart" role="img" aria-label="Recent run times"></svg>
+        <p class="none" id="none" hidden>Run it a few times to see a history.</p>
+      </div>
+
+      <div class="actions">
+        <a class="primary" id="again" href="/benchmark.html">Run again</a>
+        <a id="switch" href="/benchmark.html?debug">Render afresh</a>
+      </div>
+    </div>
+  </div>
+
+  <section data-engine="metapost">
+    <div class="section-head"><span class="dot"></span><h2>MetaPost</h2><span class="rule"></span><span class="count"></span></div>
+    <div class="sheet">
+      <img src="/source/cercles.mp" data-name="cercles.mp" data-cmd="mpost">
+      <img src="/source/circle.mp" data-name="circle.mp" data-cmd="mpost">
+      <img src="/source/desargue.mp" data-name="desargue.mp" data-cmd="mpost">
+      <img src="/source/euler.mp" data-name="euler.mp" data-cmd="mpost">
+      <img src="/source/hilbert.mp" data-name="hilbert.mp" data-cmd="mpost">
+      <img src="/source/hpath.mp" data-name="hpath.mp" data-cmd="mpost">
+      <img src="/source/newton.mp" data-name="newton.mp" data-cmd="mpost">
+      <img src="/source/rgb.mp" data-name="rgb.mp" data-cmd="mpost">
+      <img src="/source/tree.mp" data-name="tree.mp" data-cmd="mpost">
+      <img src="/source/triangle.mp" data-name="triangle.mp" data-cmd="mpost">
+      <img src="/source/tsquare.mp" data-name="tsquare.mp" data-cmd="mpost">
+      <img src="/source/olimpiad.mp" data-name="olimpiad.mp" data-cmd="mpost">
+      <img src="/source/helix.mp" data-name="helix.mp" data-cmd="mpost">
+      <img src="/source/hashtable.mp" data-name="hashtable.mp" data-cmd="mpost">
+      <img src="/source/arrow.mp" data-name="arrow.mp" data-cmd="mpost">
+      <img src="/source/sunflower.mp" data-name="sunflower.mp" data-cmd="mpost">
+      <img src="/source/innercircles.mp" data-name="innercircles.mp" data-cmd="mpost">
+      <img src="/source/crgb.mp" data-name="crgb.mp" data-cmd="mpost">
+      <img src="/source/koch.mp" data-name="koch.mp" data-cmd="mpost">
+      <img src="/source/cccurve.mp" data-name="cccurve.mp" data-cmd="mpost">
+      <img src="/source/3dg.mp" data-name="3dg.mp" data-cmd="mpost">
+      <img src="/source/pencircle.mp" data-name="pencircle.mp" data-cmd="mpost">
+      <img src="/source/tile.mp" data-name="tile.mp" data-cmd="mpost">
+      <img src="/source/riemann.mp" data-name="riemann.mp" data-cmd="mpost">
+      <img src="/source/ForSuffixes.mp" data-name="ForSuffixes.mp" data-cmd="mpost">
+      <img src="/source/GraphSqrt.mp" data-name="GraphSqrt.mp" data-cmd="mpost">
+      <img src="/source/bird.mp" data-name="bird.mp" data-cmd="mpost">
+      <img src="/source/Paths.mp" data-name="Paths.mp" data-cmd="mpost">
+      <img src="/source/StringLabels.mp" data-name="StringLabels.mp" data-cmd="mpost">
+      <img src="/source/TeXLabels.mp" data-name="TeXLabels.mp" data-cmd="mpost">
+      <img src="/source/Times.mp" data-name="Times.mp" data-cmd="mpost">
+      <img src="/source/integ.mp" data-name="integ.mp" data-cmd="mpost">
+    </div>
+  </section>
+
+  <section data-engine="graphviz">
+    <div class="section-head"><span class="dot"></span><h2>Graphviz</h2><span class="rule"></span><span class="count"></span></div>
+    <div class="sheet">
+      <img src="/source/dot.gv" cmd="dot" data-name="dot.gv" data-cmd="dot">
+      <img src="/source/root.gv" cmd="sfdp" data-name="root.gv" data-cmd="sfdp">
+      <img src="/source/datastruct.gv" cmd="dot" data-name="datastruct.gv" data-cmd="dot">
+      <img src="/source/siblings.gv" cmd="neato" data-name="siblings.gv" data-cmd="neato">
+    </div>
+  </section>
+
+  <section data-engine="tikz">
+    <div class="section-head"><span class="dot"></span><h2>TikZ</h2><span class="rule"></span><span class="count"></span></div>
+    <div class="sheet">
+      <img src="/source/unitcircle.tikz" data-name="unitcircle.tikz" data-cmd="latex">
+      <img src="/source/Circles.tikz" data-name="Circles.tikz" data-cmd="latex">
+      <img src="/source/sincos.tikz" data-name="sincos.tikz" data-cmd="latex">
+    </div>
+  </section>
+
+  <footer>
+    The time is measured on the server, from the moment the page is read to the
+    moment it is ready to send, and appended to the page as
+    <code>elapsed seconds</code>. It does not include sending the images to your
+    browser.
+  </footer>
+</div>
+
+<script>
+// The server appends its timing after </html>, below this script, so wait
+// until the whole document has been read.
+document.addEventListener("DOMContentLoaded", () => {
+  const fresh = new URLSearchParams(location.search).has("debug");
+  const engineOf = { mp: "metapost", gv: "graphviz", tikz: "tikz" };
+  const names = { metapost: "MetaPost", graphviz: "Graphviz", tikz: "TikZ" };
+
+  // Every rendered figure becomes a tile on the contact sheet.
+  const counts = { metapost: 0, graphviz: 0, tikz: 0 };
+  document.querySelectorAll(".sheet > img[data-name]").forEach(img => {
+    const name = img.dataset.name;
+    const dot = name.lastIndexOf(".");
+    const gx = engineOf[name.slice(dot + 1)];
+    counts[gx]++;
+    const tile = document.createElement("figure");
+    tile.className = "tile";
+    tile.dataset.engine = gx;
+    tile.title = name + (img.dataset.cmd ? " · " + img.dataset.cmd : "");
+    img.replaceWith(tile);
+    const paper = document.createElement("div");
+    paper.className = "paper";
+    img.alt = name;
+    paper.append(img);
+    const cap = document.createElement("figcaption");
+    cap.innerHTML = '<span class="dot"></span><span class="nm"></span>';
+    const nm = cap.querySelector(".nm");
+    nm.append(name.slice(0, dot));
+    const ext = document.createElement("span");
+    ext.className = "ext";
+    ext.textContent = name.slice(dot);
+    nm.append(ext);
+    tile.append(paper, cap);
+  });
+  const total = counts.metapost + counts.graphviz + counts.tikz;
+  document.querySelectorAll("[data-total]").forEach(n => { n.textContent = total; });
+  document.querySelectorAll("section[data-engine]").forEach(s => {
+    s.querySelector(".count").textContent = counts[s.dataset.engine] + " figures";
+  });
+
+  // The engine mix.
+  const bar = document.getElementById("bar");
+  const legend = document.getElementById("legend");
+  for (const gx of ["metapost", "graphviz", "tikz"]) {
+    const seg = document.createElement("span");
+    seg.style.width = (100 * counts[gx] / total) + "%";
+    seg.style.background = `var(--${{ metapost: "mp", graphviz: "gv", tikz: "tz" }[gx]})`;
+    bar.append(seg);
+    const item = document.createElement("span");
+    item.dataset.engine = gx;
+    item.innerHTML = '<span class="dot"></span>' + names[gx] + " <b>" + counts[gx] + "</b>";
+    legend.append(item);
+  }
+
+  // The server's own measurement, appended after the page.
+  const mode = document.getElementById("mode");
+  mode.textContent = fresh ? "fresh · ?debug" : "cached";
+  mode.classList.toggle("fresh", fresh);
+  document.getElementById("again").href = fresh ? "/benchmark.html?debug" : "/benchmark.html";
+  const sw = document.getElementById("switch");
+  sw.href = fresh ? "/benchmark.html" : "/benchmark.html?debug";
+  sw.textContent = fresh ? "Use the cache" : "Render afresh";
+
+  const p = [...document.querySelectorAll("body > p")]
+    .find(el => el.textContent.startsWith("elapsed seconds:"));
+  const secs = p ? parseFloat(p.textContent.split(":")[1]) : NaN;
+  if (p) p.classList.add("elapsed");
+
+  const fmt = s => s >= 10 ? s.toFixed(1) : s >= 1 ? s.toFixed(2) : s.toFixed(3);
+  if (!isNaN(secs)) {
+    document.getElementById("secs").textContent = fmt(secs);
+    const ms = 1000 * secs / total;
+    document.getElementById("per").innerHTML = (ms >= 10 ? ms.toFixed(0) : ms.toFixed(1)) + " <small>ms</small>";
+  }
+
+  // A history of runs in this browser.
+  const key = "mpresty.benchmark";
+  let runs = [];
+  try { runs = JSON.parse(localStorage.getItem(key) || "[]"); } catch (_) { runs = []; }
+  if (!isNaN(secs)) {
+    runs.push({ at: Date.now(), secs, fresh });
+    runs = runs.slice(-24);
+    localStorage.setItem(key, JSON.stringify(runs));
+  }
+
+  const freshRuns = runs.filter(r => r.fresh);
+  if (freshRuns.length) {
+    const best = Math.min(...freshRuns.map(r => r.secs));
+    document.getElementById("best").innerHTML = fmt(best) + " <small>s</small>";
+  }
+
+  const css = getComputedStyle(document.documentElement);
+  const freshColor = css.getPropertyValue("--warn").trim();
+  const cachedColor = "#c9c5bb";
+  document.getElementById("key-fresh").style.color = freshColor;
+  document.getElementById("key-cached").style.color = cachedColor;
+
+  const svg = document.getElementById("chart");
+  if (runs.length < 2) {
+    svg.style.display = "none";
+    document.getElementById("none").hidden = false;
+  } else {
+    const W = 500, H = 64, gap = 4;
+    const n = 24, w = (W - gap * (n - 1)) / n;
+    const max = Math.max(...runs.map(r => r.secs));
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    svg.setAttribute("preserveAspectRatio", "none");
+    const ns = "http://www.w3.org/2000/svg";
+    runs.forEach((r, i) => {
+      const h = Math.max(2, (H - 2) * r.secs / max);
+      const rect = document.createElementNS(ns, "rect");
+      rect.setAttribute("x", (n - runs.length + i) * (w + gap));
+      rect.setAttribute("y", H - h);
+      rect.setAttribute("width", w);
+      rect.setAttribute("height", h);
+      rect.setAttribute("rx", 2);
+      rect.setAttribute("fill", r.fresh ? freshColor : cachedColor);
+      if (i === runs.length - 1) rect.setAttribute("stroke", "#1d2027");
+      const t = document.createElementNS(ns, "title");
+      t.textContent = fmt(r.secs) + " s · " + (r.fresh ? "fresh" : "cached") + " · " +
+        new Date(r.at).toLocaleTimeString();
+      rect.append(t);
+      svg.append(rect);
+    });
+  }
+});
+</script>
+</body>
 </html>
