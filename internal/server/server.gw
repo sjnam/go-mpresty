@@ -295,9 +295,9 @@ thing the port gives up: changing a rewrite now means recompiling. Embedding
 a Lua interpreter would bring the old flexibility back, if it ever seems worth
 the dependency.
 
-\.{exemples.html} is a gallery for learning \MP/, so each example shows
-its source, the picture it makes, and a rule to separate it from the next.
-The graphics element becomes a paragraph holding those three.
+\.{exemples.html} is a gallery for learning \MP/, Graphviz and \TikZ/, so
+each example shows its source, the picture it makes, and a rule to separate it
+from the next. The graphics element becomes a paragraph holding those three.
 @<Functions@>=
 func ExemplesUpdateNode(doc, node *htmldoc.Node, uri, content string) {
 	htmldoc.Rename(node, "p")
