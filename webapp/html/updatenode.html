@@ -1,28 +1,606 @@
-<html>
-  <head>
-    <style>
-      body { width: 45em; margin: 0 auto; }
-      img  { padding: 5px; }
-    </style>
-  </head>
-  <body>
-    <h3>Metapost</h3>
-    <img src="/source/newton.mp" width="150">
-    <img src="/source/rgb.mp" width="150">
-    <img src="/source/tree.mp" width="150">
-    <img src="/source/triangle.mp" width="150">
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Update node · mpresty</title>
+<style>
+  :root {
+    --bg: #f4f2ec;
+    --surface: #ffffff;
+    --ink: #1d2027;
+    --text: #33363d;
+    --muted: #6b6f78;
+    --line: #e3e0d7;
+    --accent: #2f5bd3;
+    --editor: #15171d;
+    --editor-ink: #e8e4da;
+    --editor-gutter: #565b66;
+    --editor-line: #262932;
+    --ok: #1f8a4c;
+    --mp: #2f5bd3;
+    --gv: #1f8a4c;
+    --tz: #d9622b;
+    --radius: 16px;
+    --shadow: 0 1px 2px rgba(20, 22, 28, .06), 0 8px 24px rgba(20, 22, 28, .06);
+    --shadow-lift: 0 2px 4px rgba(20, 22, 28, .06), 0 18px 40px rgba(20, 22, 28, .12);
+    --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+    --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  }
 
-    <h3>Graphviz</h3>
-    <img src="/source/dot.gv" cmd="dot" width="150">
-    <img src="/source/root.gv" cmd="sfdp" width="200">
-    <img src="/source/datastruct.gv" cmd="dot" width="150">
-    <img src="/source/siblings.gv" cmd="neato" width="150">
+  * { box-sizing: border-box; }
 
-    <h3>TikZ</h3>
-    <img src="/source/unitcircle.tikz" width="150">
-    <img src="/source/Circles.tikz" width="200">
-    <img src="/source/sincos.tikz" width="200">
+  html { scroll-behavior: smooth; }
 
-  </body>
+  body {
+    margin: 0;
+    font: 14px/1.5 var(--sans);
+    color: var(--text);
+    background:
+      radial-gradient(1200px 600px at 85% -10%, rgba(47, 91, 211, .07), transparent 60%),
+      radial-gradient(900px 500px at -10% 40%, rgba(217, 98, 43, .05), transparent 60%),
+      var(--bg);
+    background-attachment: fixed;
+  }
 
+  .wrap {
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: 0 28px;
+  }
+
+  /* ---------- Header ---------- */
+
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    padding: 18px 0;
+  }
+
+  .brand {
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+    color: var(--ink);
+    text-decoration: none;
+  }
+
+  .brand .mark {
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 28px;
+    letter-spacing: -.01em;
+    line-height: 1;
+  }
+
+  .brand .mark b { font-weight: 600; color: var(--accent); }
+
+  .brand .sub {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--muted);
+    padding-left: 14px;
+    border-left: 1px solid var(--line);
+  }
+
+  header nav { display: flex; gap: 4px; }
+
+  header nav a {
+    color: var(--muted);
+    text-decoration: none;
+    font-weight: 500;
+    padding: 6px 12px;
+    border-radius: 999px;
+    transition: background .15s, color .15s;
+  }
+
+  header nav a:hover { color: var(--ink); background: rgba(29, 32, 39, .06); }
+  header nav a.cta { color: var(--accent); }
+
+  /* ---------- Hero ---------- */
+
+  .hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 460px);
+    gap: 40px;
+    align-items: center;
+    padding: 36px 0 40px;
+  }
+
+  .hero h1 {
+    margin: 0;
+    font: italic 400 56px/1 var(--serif);
+    letter-spacing: -.02em;
+    color: var(--ink);
+  }
+
+  .hero p {
+    margin: 14px 0 0;
+    max-width: 34em;
+    color: var(--muted);
+    font-size: 15px;
+  }
+
+  .hero p b { color: var(--ink); font-weight: 600; }
+
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex: none;
+    background: var(--c, var(--muted));
+  }
+
+  [data-engine="metapost"] { --c: var(--mp); }
+  [data-engine="graphviz"] { --c: var(--gv); }
+  [data-engine="tikz"] { --c: var(--tz); }
+
+  /* The routing card: which updater each tag goes to. */
+
+  .routes {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    overflow: hidden;
+  }
+
+  .routes .cap {
+    display: flex;
+    justify-content: space-between;
+    padding: 12px 16px;
+    font: 600 11px var(--sans);
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--muted);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .routes .cap code { font: 500 12px var(--mono); letter-spacing: 0; text-transform: none; color: var(--ink); }
+
+  .route {
+    display: grid;
+    grid-template-columns: 100px 18px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 16px;
+    color: inherit;
+    text-decoration: none;
+    border-bottom: 1px solid var(--line);
+    transition: background .15s;
+  }
+
+  .route:hover { background: #fbfaf7; }
+
+  .route .tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font: 500 13px var(--mono);
+    color: var(--ink);
+  }
+
+  .route .arrow { color: #b8b4aa; font-size: 15px; }
+
+  .route .fn { font: 500 13px var(--mono); color: var(--ink); }
+  .route.fallback .fn { color: var(--muted); }
+
+  .route .what {
+    font-size: 12px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  .routes pre {
+    margin: 0;
+    padding: 14px 16px;
+    font: 12px/1.65 var(--mono);
+    color: var(--editor-ink);
+    background: var(--editor);
+    overflow-x: auto;
+    tab-size: 4;
+  }
+
+  .routes pre .k { color: #8fb0ff; }
+  .routes pre .s { color: #e8b77a; }
+  .routes pre .c { color: var(--editor-gutter); }
+
+  /* ---------- Sections ---------- */
+
+  section { padding: 8px 0 34px; }
+
+  .section-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+
+  .section-head h2 {
+    margin: 0;
+    font: 600 13px var(--sans);
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--ink);
+  }
+
+  .section-head .via {
+    font: 500 12px var(--mono);
+    color: var(--c);
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--c) 10%, white);
+  }
+
+  .section-head .via.fallback {
+    color: var(--muted);
+    background: transparent;
+    border: 1px dashed #cfcbc1;
+  }
+
+  .section-head .rule { flex: 1; height: 1px; background: var(--line); }
+  .section-head .count { font: 500 12px var(--mono); color: var(--muted); }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+    gap: 18px;
+    align-items: start;
+  }
+
+  .grid.wide { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); }
+
+  /* ---------- Cards ----------
+     The gallery rewrite gives figure > pre + img + hr; the default
+     rewrite gives a bare img. The script turns both into cards. */
+
+  .card, figure {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    overflow: hidden;
+    transition: transform .2s ease, box-shadow .2s ease;
+  }
+
+  .card:hover, figure:hover { transform: translateY(-3px); box-shadow: var(--shadow-lift); }
+
+  figure > hr { display: none; }
+
+  .head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 11px 12px 11px 14px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .name {
+    font: 500 13px var(--mono);
+    color: var(--ink);
+    margin-right: auto;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .name .ext { color: var(--muted); }
+
+  .cmd {
+    font: 500 11px var(--mono);
+    color: var(--c);
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--c) 10%, white);
+  }
+
+  .head a.try {
+    font: 600 12px var(--sans);
+    padding: 5px 10px;
+    border-radius: 7px;
+    background: var(--accent);
+    color: #fff;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+
+  .head a.try:hover { background: #2a51bd; }
+
+  .paper {
+    position: relative;
+    aspect-ratio: 4 / 3;
+    background-color: #ffffff;
+    background-image:
+      linear-gradient(#e6ebf3 1px, transparent 1px),
+      linear-gradient(90deg, #e6ebf3 1px, transparent 1px),
+      linear-gradient(#f2f4f8 1px, transparent 1px),
+      linear-gradient(90deg, #f2f4f8 1px, transparent 1px);
+    background-size: 60px 60px, 60px 60px, 12px 12px, 12px 12px;
+    background-position: -1px -1px;
+  }
+
+  .paper img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    padding: 22px;
+    object-fit: contain;
+    mix-blend-mode: multiply;
+  }
+
+  figure img, .grid > img { width: 100%; height: auto; padding: 16px; }
+
+  .code {
+    display: flex;
+    max-height: 220px;
+    overflow: auto;
+    background: var(--editor);
+    border-top: 1px solid var(--line);
+  }
+
+  .gutter {
+    flex: none;
+    position: sticky;
+    left: 0;
+    padding: 12px 8px 12px 12px;
+    text-align: right;
+    font: 11.5px/1.6 var(--mono);
+    color: var(--editor-gutter);
+    background: var(--editor);
+    border-right: 1px solid var(--editor-line);
+    white-space: pre;
+    user-select: none;
+  }
+
+  figure pre {
+    margin: 0;
+    padding: 12px 14px;
+    font: 11.5px/1.6 var(--mono);
+    color: var(--editor-ink);
+    background: var(--editor);
+    white-space: pre;
+    tab-size: 2;
+    overflow: auto;
+    max-height: 220px;
+  }
+
+  .code pre { flex: 1; overflow: visible; max-height: none; }
+
+  .foot {
+    padding: 9px 14px;
+    border-top: 1px solid var(--line);
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .foot .via { font-family: var(--mono); color: var(--ink); }
+
+  /* An element the engine could not render arrives as a red pre. */
+  section > .grid > pre[style] {
+    margin: 0;
+    padding: 14px 16px;
+    border-radius: 12px;
+    white-space: pre-wrap;
+    font: 12px/1.6 var(--mono);
+    color: #7a1f17 !important;
+    background: #fff6f5;
+    border: 1px solid #f3c9c4;
+    border-left: 4px solid #c2372c;
+  }
+
+  footer {
+    padding: 8px 0 44px;
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  footer code { font: 500 12px var(--mono); color: var(--ink); }
+
+  @media (max-width: 960px) {
+    .hero { grid-template-columns: 1fr; }
+  }
+
+  @media (max-width: 640px) {
+    header { flex-direction: column; align-items: flex-start; gap: 10px; }
+    .wrap { padding: 0 18px; }
+    .hero h1 { font-size: 44px; }
+    .route { grid-template-columns: 90px 14px minmax(0, 1fr); }
+    .route .what { display: none; }
+    .grid.wide { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+
+<body>
+<div class="wrap">
+  <header>
+    <a class="brand" href="/updatenode.html">
+      <span class="mark"><b>mp</b>resty</span>
+      <span class="sub">Update node</span>
+    </a>
+    <nav>
+      <a href="/tutorial.html">Tutorial</a>
+      <a href="/exemples.html">Examples</a>
+      <a href="/all.html">Gallery</a>
+      <a href="/preview.html" class="cta">Preview →</a>
+    </nav>
+  </header>
+
+  <div class="hero">
+    <div>
+      <h1>One page, two&nbsp;rewrites</h1>
+      <p>Once a figure is rendered, an <b>updater</b> decides what takes the
+         element's place. This page registers one per tag: MetaPost and TikZ
+         figures keep their source beside the picture, while Graphviz falls back
+         to the plain image every other page gets.</p>
+    </div>
+
+    <div class="routes">
+      <div class="cap"><span>Updaters on this page</span><code>UpdateNodeByTag</code></div>
+      <a class="route" href="#metapost" data-engine="metapost">
+        <span class="tag"><span class="dot"></span>metapost</span><span class="arrow">→</span>
+        <span class="fn">ExemplesUpdateNode</span><span class="what">source + figure</span>
+      </a>
+      <a class="route fallback" href="#graphviz" data-engine="graphviz">
+        <span class="tag"><span class="dot"></span>graphviz</span><span class="arrow">→</span>
+        <span class="fn">DefaultUpdateNode</span><span class="what">figure only</span>
+      </a>
+      <a class="route" href="#tikz" data-engine="tikz">
+        <span class="tag"><span class="dot"></span>tikz</span><span class="arrow">→</span>
+        <span class="fn">ExemplesUpdateNode</span><span class="what">source + figure</span>
+      </a>
+      <pre><span class="k">var</span> UpdateNodeByTag = <span class="k">map</span>[<span class="k">string</span>]render.UpdateNodeFunc{
+	<span class="s">"metapost"</span>: ExemplesUpdateNode,
+	<span class="s">"tikz"</span>:     ExemplesUpdateNode,
+}
+<span class="c">// any other tag: DefaultUpdateNode</span></pre>
+    </div>
+  </div>
+
+  <section id="metapost" data-engine="metapost">
+    <div class="section-head">
+      <span class="dot"></span><h2>MetaPost</h2><span class="via">ExemplesUpdateNode</span>
+      <span class="rule"></span><span class="count"></span>
+    </div>
+    <div class="grid wide">
+      <img src="/source/newton.mp" data-name="newton.mp" data-cmd="mpost">
+      <img src="/source/rgb.mp" data-name="rgb.mp" data-cmd="mpost">
+      <img src="/source/tree.mp" data-name="tree.mp" data-cmd="mpost">
+      <img src="/source/triangle.mp" data-name="triangle.mp" data-cmd="mpost">
+    </div>
+  </section>
+
+  <section id="graphviz" data-engine="graphviz">
+    <div class="section-head">
+      <span class="dot"></span><h2>Graphviz</h2><span class="via fallback">DefaultUpdateNode</span>
+      <span class="rule"></span><span class="count"></span>
+    </div>
+    <div class="grid">
+      <img src="/source/dot.gv" cmd="dot" data-name="dot.gv" data-cmd="dot">
+      <img src="/source/root.gv" cmd="sfdp" data-name="root.gv" data-cmd="sfdp">
+      <img src="/source/datastruct.gv" cmd="dot" data-name="datastruct.gv" data-cmd="dot">
+      <img src="/source/siblings.gv" cmd="neato" data-name="siblings.gv" data-cmd="neato">
+    </div>
+  </section>
+
+  <section id="tikz" data-engine="tikz">
+    <div class="section-head">
+      <span class="dot"></span><h2>TikZ</h2><span class="via">ExemplesUpdateNode</span>
+      <span class="rule"></span><span class="count"></span>
+    </div>
+    <div class="grid wide">
+      <img src="/source/unitcircle.tikz" data-name="unitcircle.tikz" data-cmd="latex">
+      <img src="/source/Circles.tikz" data-name="Circles.tikz" data-cmd="latex">
+      <img src="/source/sincos.tikz" data-name="sincos.tikz" data-cmd="latex">
+    </div>
+  </section>
+
+  <footer>
+    The server picks the updater: the route for this page passes
+    <code>UpdateNodeByTag</code>, keyed by the renderer's tag. A tag missing from
+    the map gets the request's default, and failing that <code>DefaultUpdateNode</code>,
+    which turns the element into a plain <code>img</code>.
+  </footer>
+</div>
+
+<script>
+(() => {
+  const engineOf = { mp: "metapost", gv: "graphviz", tikz: "tikz" };
+
+  function header(name, cmd, gx, code) {
+    const dot = name.lastIndexOf(".");
+    const head = document.createElement("div");
+    head.className = "head";
+    head.innerHTML = '<span class="dot"></span><span class="name"></span><span class="cmd"></span>';
+    const n = head.querySelector(".name");
+    n.append(name.slice(0, dot));
+    const ext = document.createElement("span");
+    ext.className = "ext";
+    ext.textContent = name.slice(dot);
+    n.append(ext);
+    head.querySelector(".cmd").textContent = cmd;
+
+    // Hand the source to the preview page, which keeps its work in this key.
+    const a = document.createElement("a");
+    a.className = "try";
+    a.href = "/preview.html";
+    a.textContent = "Try it";
+    a.addEventListener("click", async e => {
+      e.preventDefault();
+      try {
+        const text = code ?? await (await fetch("/source/" + name)).text();
+        localStorage.setItem("mpresty.preview", JSON.stringify({ gx, cmd, code: text }));
+      } catch (_) { /* the preview opens with what it had */ }
+      location.href = "/preview.html";
+    });
+    head.append(a);
+    return head;
+  }
+
+  // Put img on a sheet of graph paper, in its place if it has one.
+  function paperFor(img, name) {
+    const paper = document.createElement("div");
+    paper.className = "paper";
+    img.alt = name;
+    if (img.parentNode) img.replaceWith(paper);
+    paper.append(img);
+    return paper;
+  }
+
+  // The gallery rewrite: figure > pre + img + hr.
+  document.querySelectorAll("figure[data-name]").forEach(fig => {
+    const name = fig.dataset.name;
+    const gx = engineOf[name.slice(name.lastIndexOf(".") + 1)];
+    const pre = fig.querySelector("pre");
+    const img = fig.querySelector("img");
+    if (!pre || !img) return;
+    fig.dataset.engine = gx;
+    const code = pre.textContent.replace(/\s+$/, "");
+
+    fig.prepend(header(name, fig.dataset.cmd, gx, code + "\n"));
+    const paper = paperFor(img, name);
+
+    const pane = document.createElement("div");
+    pane.className = "code";
+    const gutter = document.createElement("div");
+    gutter.className = "gutter";
+    gutter.setAttribute("aria-hidden", "true");
+    gutter.textContent = code.split("\n").map((_, i) => i + 1).join("\n");
+    pre.textContent = code;
+    pre.replaceWith(pane);
+    pane.append(gutter, pre);
+    paper.after(pane);
+  });
+
+  // The default rewrite: a bare img, which becomes a card of its own.
+  document.querySelectorAll(".grid > img[data-name]").forEach(img => {
+    const name = img.dataset.name;
+    const gx = engineOf[name.slice(name.lastIndexOf(".") + 1)];
+    const card = document.createElement("div");
+    card.className = "card";
+    card.dataset.engine = gx;
+    img.replaceWith(card);
+    card.append(header(name, img.dataset.cmd, gx, null), paperFor(img, name));
+    const foot = document.createElement("div");
+    foot.className = "foot";
+    foot.innerHTML = 'via <span class="via">DefaultUpdateNode</span> · no source';
+    card.append(foot);
+  });
+
+  document.querySelectorAll("section[data-engine]").forEach(s => {
+    const n = s.querySelectorAll("figure, .card").length;
+    s.querySelector(".count").textContent = n + (n === 1 ? " figure" : " figures");
+  });
+})();
+</script>
+</body>
 </html>
