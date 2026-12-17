@@ -184,12 +184,13 @@ func (s *Server) fail(w http.ResponseWriter, r *http.Request, err error) {
 }
 
 @* The benchmark page.
-\.{benchmark.html} holds thirty-two figures, and in \.{mpresty.conf} its
+\.{benchmark.html} holds thirty-two \MP/ figures. In \.{mpresty.conf}, its
 \.{content\_by\_lua\_block} timed the rendering and appended the elapsed
-seconds to the page. Here the ordinary page handler does the rendering, and a
-wrapper around it does the timing. The wrapper must not append its paragraph
-to a 404 or a 500, so it slips a |recorder| between the handler and the real
-response writer to learn the status.
+seconds to the page. In December 2026 I added four Graphviz figures and three
+\TikZ/ ones, so that every engine is timed. Here the ordinary page handler
+does the rendering, and a wrapper around it does the timing. The wrapper must
+not append its paragraph to a 404 or a 500, so it slips a |recorder| between
+the handler and the real response writer to learn the status.
 @<Route \.{/benchmark.html}@>=
 inner := s.page(render.Updaters{})
 mux.HandleFunc("GET /benchmark.html", func(w http.ResponseWriter, r *http.Request) {
