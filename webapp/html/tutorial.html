@@ -1,742 +1,1069 @@
-<HTML>
-<HEAD>
-  <TITLE>MetaPost</TITLE>
-<META name="author" content="Urs Oswald">
-<META name="keywords"
-      content="">
-<!--
-<STYLE type="text/css">
-  BODY {font-family: verdana}
-  TD   {font-family: verdana}
-</STYLE>
--->
-</HEAD>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="author" content="Urs Oswald">
+<title>MetaPost: A Very Brief Tutorial · mpresty</title>
+<style>
+  :root {
+    --bg: #f4f2ec;
+    --surface: #ffffff;
+    --ink: #1d2027;
+    --text: #33363d;
+    --muted: #6b6f78;
+    --line: #e3e0d7;
+    --accent: #2f5bd3;
+    --editor: #15171d;
+    --editor-ink: #e8e4da;
+    --mp: #2f5bd3;
+    --tz: #d9622b;
+    --radius: 16px;
+    --shadow: 0 1px 2px rgba(20, 22, 28, .06), 0 8px 24px rgba(20, 22, 28, .06);
+    --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+    --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  }
 
-<BODY bgcolor="#FFFFFF">
-<CENTER>
+  * { box-sizing: border-box; }
 
-<!-- Head -->
-<TABLE width="90%" cellpadding="5" border="0"><TR>
-<TD colspan="3" align="center">
-  <FONT size="-2">
-    <A href="introduction.html">Introduction</A>&#160;|
-    <A href="catalog.html">Catalog</A>&#160;|
-    Tutorial&#160;|
-    <A href="import.html">LaTeX2e Import</A>&#160;
-  </FONT>
-</TD>
-</TR><TR>
-  <TD align="left"><FONT color="#0000FF" size="5">MetaPost</FONT></TD>
-  <TD align="center">
-    <FONT size="5"><B>A Very Brief Tutorial</B></FONT>
-  </TD>
-  <TD align="right"><FONT color="#0000FF" size="5">MetaPost</FONT></TD>
-</TR><TR>
-  <TD colspan="3">
-    <A href="tutorial.pdf" target="_new">PDF version (340 KB)</A>
-  </TD>
-</TR>
-</TABLE>
-<!-- End of Head -->
+  html { scroll-behavior: smooth; scroll-padding-top: 24px; }
 
-<!-- Versions -->
-<CENTER>
-<TABLE cellpadding="5" border="0"><TR>
-<TD colspan="2" align="center">
-<B>Versions Used</B>
-</TD>
-</TR><TR>
-  <TD align="right"><FONT size="-1"><B>MetaPost</B></FONT></TD><TD><FONT size="-1">0.641</FONT></TD>
-</TR><TR>
-  <TD align="right"><FONT size="-1"><B>latex2HTML</B></FONT></TD><TD><FONT size="-1">2002-1 (1.68), May 2002</FONT></TD>
-</TR><TR>
-  <TD align="right"><FONT size="-1"><B>pdflatex</B></FONT></TD><TD><FONT size="-1">3.14159-1.00a</FONT></TD>
-</TR>
-</TABLE>
-<!-- End of Versions -->
-<BR>
-<FONT size="-1">Last update: October 8, 2002</FONT>
-<BR><BR>
-</CENTER>
+  body {
+    margin: 0;
+    font: 15px/1.65 var(--sans);
+    color: var(--text);
+    background:
+      radial-gradient(1200px 600px at 85% -10%, rgba(47, 91, 211, .07), transparent 60%),
+      radial-gradient(900px 500px at -10% 40%, rgba(217, 98, 43, .05), transparent 60%),
+      var(--bg);
+    background-attachment: fixed;
+  }
 
+  .wrap {
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: 0 28px;
+  }
 
-<TABLE width="590" cellpadding="3" border="0">
-<!-- Links -->
-<TR>
-  <TD colspan="2" align="center">
-    <table cellpadding="5" border="0"><tr>
-      <td valign="top"><FONT size="-2">
-    <A href="#A2B">A2B<A><BR>
-    <A href="#LineSegments">LineSegments<A><BR>
-    <A href="#Circles">Circles<A><BR>
-    <A href="#CircleParametrization">CircleParametrization<A><BR>
-    <A href="#BezierCurves">BezierCurves<A><BR>
-    <A href="#GraphSqrt">GraphSqrt<A><BR>
-    <A href="#Paths">Paths<A><BR>
-      </FONT></td><td>&#160;&#160;&#160;&#160;</td><td valign="top"><FONT size="-2">
-    <A href="#StringLabels">StringLabels<A><BR>
-    <A href="#TeXLabels">TeXLabels<A><BR>
-    <A href="#LaTeXLabels">LaTeXLabels<A><BR>
-    <A href="#Equations">Equations<A><BR>
-    <A href="#Mediation">Mediation<A><BR>
-    <A href="#Precedence">Precedence<A><BR>
-    <A href="#whatever">whatever<A><BR>
-      </FONT></td><td>&#160;&#160;&#160;&#160;</td><td valign="top"><FONT size="-2">
-    <A href="#Directions">Directions<A><BR>
-    <A href="#Times">Times<A><BR>
-    <A href="#Colors">Colors<A><BR>
-    <A href="#Slanted">Slanted<A><BR>
-    <A href="#Scaled">Scaled<A><BR>
-    <A href="#xScaled">xScaled<A><BR>
-    <A href="#zScaled">zScaled<A><BR>
-      </FONT></td><td>&#160;&#160;&#160;&#160;</td><td valign="top"><FONT size="-2">
-    <A href="#Transform">Transform<A><BR>
-    <A href="#Functions">Functions<A><BR>
-    <A href="#ForSuffixes">ForSuffixes<A><BR>
-    <A href="#Recursiveness">Recursiveness<A><BR>
-    <A href="#RecursivePath">RecursivePath<A><BR>
-    <A href="#ifthenInLabel">ifthenInLabel<A><BR>
-    <A href="#NewOperators">NewOperators<A><BR>
-      </FONT></td><td>&#160;&#160;&#160;&#160;</td><td valign="top"><FONT size="-2">
-    <A href="#DynamicTeXLabels">DynamicTeXLabels<A><BR>
-    <A href="#TextOnCurve">TextOnCurve<A><BR>
-      </FONT></td><td>&#160;&#160;&#160;&#160;</td><td valign="top"><FONT size="-2">
-    <A href="#TikZA2B">TikZ: A2B<A><BR>
-    <A href="#TikZCircles">TikZ: Circles<A><BR>
-    <A href="#TikZPlots">TikZ: Plots<A><BR>
-      </FONT></td>
-    </tr></table>
-  </TD>
-</TR><TR>
-  <TD colspan="2"><HR></TD>
-<!-- End of Links -->
+  /* ---------- Header ---------- */
+
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    padding: 18px 0;
+  }
+
+  .brand {
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+    color: var(--ink);
+    text-decoration: none;
+  }
+
+  .brand .mark {
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 28px;
+    letter-spacing: -.01em;
+    line-height: 1;
+  }
+
+  .brand .mark b { font-weight: 600; color: var(--accent); }
+
+  .brand .sub {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--muted);
+    padding-left: 14px;
+    border-left: 1px solid var(--line);
+  }
+
+  header nav { display: flex; gap: 4px; }
+
+  header nav a {
+    color: var(--muted);
+    text-decoration: none;
+    font: 500 14px var(--sans);
+    padding: 6px 12px;
+    border-radius: 999px;
+    transition: background .15s, color .15s;
+  }
+
+  header nav a:hover { color: var(--ink); background: rgba(29, 32, 39, .06); }
+  header nav a.cta { color: var(--accent); }
+
+  /* ---------- Hero ---------- */
+
+  .hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 32px;
+    align-items: end;
+    padding: 40px 0 36px;
+  }
+
+  .kicker {
+    font: 600 12px var(--sans);
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--mp);
+  }
+
+  .hero h1 {
+    margin: 10px 0 0;
+    font: italic 400 60px/1.02 var(--serif);
+    letter-spacing: -.02em;
+    color: var(--ink);
+  }
+
+  .byline {
+    margin: 16px 0 0;
+    color: var(--muted);
+  }
+
+  .byline b { color: var(--ink); font-weight: 600; }
+
+  .versions {
+    margin: 0;
+    padding: 16px 18px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    box-shadow: var(--shadow);
+    font-size: 13px;
+    display: grid;
+    grid-template-columns: auto auto;
+    gap: 4px 18px;
+  }
+
+  .versions .cap {
+    grid-column: 1 / -1;
+    font: 600 11px var(--sans);
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+
+  .versions dt { font-weight: 600; color: var(--ink); }
+  .versions dd { margin: 0; font-family: var(--mono); font-size: 12px; color: var(--muted); }
+
+  /* ---------- Layout ---------- */
+
+  .layout {
+    display: grid;
+    grid-template-columns: 220px minmax(0, 1fr);
+    gap: 40px;
+    align-items: start;
+  }
+
+  .layout > * { min-width: 0; }
+
+  .toc {
+    position: sticky;
+    top: 20px;
+    max-height: calc(100vh - 40px);
+    overflow: auto;
+    padding-bottom: 20px;
+    font-size: 13px;
+  }
+
+  .toc h2 {
+    margin: 0 0 8px;
+    font: 600 11px var(--sans);
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .toc h2:not(:first-child) { margin-top: 22px; }
+
+  .toc ol {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    border-left: 1px solid var(--line);
+  }
+
+  .toc a {
+    display: flex;
+    gap: 10px;
+    padding: 4px 0 4px 14px;
+    margin-left: -1px;
+    border-left: 2px solid transparent;
+    color: var(--muted);
+    text-decoration: none;
+    transition: color .15s, border-color .15s;
+  }
+
+  .toc a .n { font: 500 11px/1.9 var(--mono); opacity: .7; min-width: 18px; }
+  .toc a:hover { color: var(--ink); }
+  .toc a.active { color: var(--ink); border-left-color: var(--c, var(--mp)); font-weight: 600; }
+  .toc .tikz a.active { --c: var(--tz); }
+
+  /* ---------- Lessons ---------- */
+
+  .lesson {
+    margin: 0 0 26px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    overflow: hidden;
+    --c: var(--mp);
+  }
+
+  .lesson.tikz { --c: var(--tz); }
+
+  .lesson-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 16px 14px 22px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .lesson-head .n {
+    font: 500 12px var(--mono);
+    color: var(--c);
+    background: color-mix(in srgb, var(--c) 10%, white);
+    padding: 3px 8px;
+    border-radius: 999px;
+  }
+
+  .lesson-head h2 {
+    margin: 0 auto 0 0;
+    font: italic 400 26px/1.1 var(--serif);
+    color: var(--ink);
+    letter-spacing: -.01em;
+  }
+
+  .lesson-head .file { font: 500 12px var(--mono); color: var(--muted); }
+
+  .lesson-head button, .lesson-head a.try {
+    font: 500 13px var(--sans);
+    border-radius: 8px;
+    padding: 6px 11px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--ink);
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background .15s;
+  }
+
+  .lesson-head button:hover { background: #f7f6f2; }
+  .lesson-head button[aria-expanded="true"] { background: var(--editor); color: var(--editor-ink); border-color: var(--editor); }
+  .lesson-head a.try { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  .lesson-head a.try:hover { background: #2a51bd; }
+
+  .lesson-body {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  }
+
+  .text {
+    padding: 22px 24px;
+    border-right: 1px solid var(--line);
+  }
+
+  .text p { margin: 0 0 12px; }
+  .text p:last-child { margin-bottom: 0; }
+  .text b { color: var(--ink); }
+
+  .tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    list-style: none;
+    margin: 0 0 14px;
+    padding: 0;
+  }
+
+  .tags li {
+    font: 500 12px var(--mono);
+    color: var(--ink);
+    padding: 3px 9px;
+    border-radius: 7px;
+    background: #f4f2ec;
+    border: 1px solid var(--line);
+  }
+
+  code, .eq {
+    font: 500 13px var(--mono);
+    color: var(--ink);
+    background: #f4f2ec;
+    padding: 1px 6px;
+    border-radius: 5px;
+    white-space: nowrap;
+  }
+
+  .eq {
+    display: block;
+    width: fit-content;
+    max-width: 100%;
+    overflow-x: auto;
+    margin: 10px auto;
+    padding: 6px 12px;
+  }
+
+  .text a, .note a, .aside a {
+    color: var(--accent);
+    text-decoration: none;
+    border-bottom: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  }
+
+  .text a:hover, .note a:hover { border-bottom-color: var(--accent); }
+
+  .paper {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 260px;
+    padding: 26px;
+    background-color: #ffffff;
+    background-image:
+      linear-gradient(#e6ebf3 1px, transparent 1px),
+      linear-gradient(90deg, #e6ebf3 1px, transparent 1px),
+      linear-gradient(#f2f4f8 1px, transparent 1px),
+      linear-gradient(90deg, #f2f4f8 1px, transparent 1px);
+    background-size: 60px 60px, 60px 60px, 12px 12px, 12px 12px;
+    background-position: -1px -1px;
+  }
+
+  .paper img {
+    display: block;
+    width: 100%;
+    max-width: 440px;
+    height: auto;
+    mix-blend-mode: multiply;
+  }
+
+  .paper pre {
+    margin: 0;
+    width: 100%;
+    padding: 14px 16px;
+    white-space: pre-wrap;
+    font: 12px/1.6 var(--mono);
+    color: #7a1f17 !important;
+    background: #fff6f5;
+    border: 1px solid #f3c9c4;
+    border-left: 4px solid #c2372c;
+    border-radius: 10px;
+  }
+
+  .note {
+    padding: 18px 24px 20px;
+    border-top: 1px solid var(--line);
+    background: #fbfaf7;
+    font-size: 14px;
+  }
+
+  .note p { margin: 0 0 10px; }
+  .note p:last-child { margin-bottom: 0; }
+
+  .source {
+    margin: 0;
+    padding: 18px 22px;
+    max-height: 460px;
+    overflow: auto;
+    font: 12.5px/1.65 var(--mono);
+    color: var(--editor-ink);
+    background: var(--editor);
+    white-space: pre;
+    tab-size: 2;
+  }
+
+  .source[hidden] { display: none; }
+
+  .part {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin: 44px 0 18px;
+  }
+
+  .part .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--tz); }
+
+  .part h2 {
+    margin: 0;
+    font: 600 13px var(--sans);
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--ink);
+  }
+
+  .part .rule { flex: 1; height: 1px; background: var(--line); }
+
+  .aside {
+    margin: 0 0 22px;
+    padding: 14px 18px;
+    border-radius: 12px;
+    border: 1px dashed color-mix(in srgb, var(--tz) 45%, white);
+    background: color-mix(in srgb, var(--tz) 5%, white);
+    font-size: 14px;
+  }
+
+  footer {
+    padding: 20px 0 48px;
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  @media (max-width: 1020px) {
+    .layout { grid-template-columns: 1fr; gap: 8px; }
+    .toc {
+      position: static;
+      max-height: none;
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding: 4px 0 12px;
+    }
+    .toc h2 { display: none; }
+    .toc ol { display: contents; border: 0; }
+    .toc a {
+      white-space: nowrap;
+      padding: 5px 11px;
+      margin: 0;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: var(--surface);
+    }
+    .toc a.active { border-color: var(--c, var(--mp)); }
+  }
+
+  @media (max-width: 760px) {
+    .hero { grid-template-columns: 1fr; }
+    .hero h1 { font-size: 44px; }
+    .lesson-body { grid-template-columns: 1fr; }
+    .text { border-right: 0; border-bottom: 1px solid var(--line); order: 2; }
+    .paper { order: 1; }
+    .lesson-head .file { display: none; }
+  }
+
+  @media (max-width: 560px) {
+    header { flex-direction: column; align-items: flex-start; gap: 10px; }
+    .wrap { padding: 0 16px; }
+    .lesson-head { flex-wrap: wrap; }
+  }
+</style>
+</head>
+
+<body>
+<div class="wrap">
+  <header>
+    <a class="brand" href="/tutorial.html">
+      <span class="mark"><b>mp</b>resty</span>
+      <span class="sub">Tutorial</span>
+    </a>
+    <nav>
+      <a href="/exemples.html">Examples</a>
+      <a href="/all.html">Gallery</a>
+      <a href="/preview.html" class="cta">Preview →</a>
+    </nav>
+  </header>
+
+  <div class="hero">
+    <div>
+      <div class="kicker">MetaPost</div>
+      <h1>A Very Brief Tutorial</h1>
+      <p class="byline">by <b>Urs Oswald</b> · Last update: October 8, 2002</p>
+    </div>
+    <dl class="versions">
+      <span class="cap">Versions used</span>
+      <dt>MetaPost</dt><dd>0.641</dd>
+      <dt>latex2HTML</dt><dd>2002-1 (1.68), May 2002</dd>
+      <dt>pdflatex</dt><dd>3.14159-1.00a</dd>
+    </dl>
+  </div>
+
+  <div class="layout">
+    <nav class="toc" aria-label="Contents">
+      <h2>Tutorial</h2>
+      <ol>
+        <li><a href="#A2B"><span class="n">01</span>A2B</a></li>
+        <li><a href="#LineSegments"><span class="n">02</span>LineSegments</a></li>
+        <li><a href="#Circles"><span class="n">03</span>Circles</a></li>
+        <li><a href="#CircleParametrization"><span class="n">04</span>CircleParametrization</a></li>
+        <li><a href="#BezierCurves"><span class="n">05</span>BezierCurves</a></li>
+        <li><a href="#GraphSqrt"><span class="n">06</span>GraphSqrt</a></li>
+        <li><a href="#Paths"><span class="n">07</span>Paths</a></li>
+        <li><a href="#StringLabels"><span class="n">08</span>StringLabels</a></li>
+        <li><a href="#TeXLabels"><span class="n">09</span>TeXLabels</a></li>
+        <li><a href="#whatever"><span class="n">10</span>whatever</a></li>
+        <li><a href="#Directions"><span class="n">11</span>Directions</a></li>
+        <li><a href="#Times"><span class="n">12</span>Times</a></li>
+        <li><a href="#ForSuffixes"><span class="n">13</span>ForSuffixes</a></li>
+        <li><a href="#RecursivePath"><span class="n">14</span>RecursivePath</a></li>
+      </ol>
+      <h2>In TikZ</h2>
+      <ol class="tikz">
+        <li><a href="#TikZA2B"><span class="n">T1</span>A2B</a></li>
+        <li><a href="#TikZCircles"><span class="n">T2</span>Circles</a></li>
+        <li><a href="#TikZPlots"><span class="n">T3</span>Plots</a></li>
+      </ol>
+    </nav>
+
+    <main>
 
 <!-- A2B -->
-</TR><TR>
-  <TD width="190" valign="top">
-    <A name="A2B"></A>
-    <A href="tutorial/A2B.html" target="_new">A2B.mp</A>
-    <BR><BR>
-    <FONT size="-1">
-    The diagonal line segment at the right is drawn by the MetaPost command
-    <BR><BR>
-      <I>draw (0, 0)--(350, 275)</I>.
-    <BR><BR>
-    The unit of MetaPost is the <B>PostScript point</B> which is <B>1/72 of an inch</B>.
-    The default line thickness is <B>0.5 PostScript points</B>, as is seen from
-    <A href="tutorial/A2B1.html" target="_new">A2B.1</A>.
-    This is the file generated as one result of the command
-    <BR><BR>
-    <I>mpost A2B</I>.
-    </FONT>
-  </TD><TD width="400">
-      <metapost  width="399" height="280" border="0">
+<article class="lesson" id="A2B" data-inline="src-A2B" data-gx="metapost">
+  <div class="lesson-head">
+    <span class="n">01</span><h2>A2B</h2><span class="file">A2B.mp</span>
+    <button type="button" class="show">Source</button>
+    <a class="try" href="/preview.html">Try it</a>
+  </div>
+  <div class="lesson-body">
+    <div class="text">
+      <p>The diagonal line segment at the right is drawn by the MetaPost command</p>
+      <span class="eq">draw (0, 0)--(350, 275)</span>
+      <p>The unit of MetaPost is the <b>PostScript point</b> which is <b>1/72 of an inch</b>.
+      The default line thickness is <b>0.5 PostScript points</b>, as is seen from A2B.1.
+      This is the file generated as one result of the command</p>
+      <span class="eq">mpost A2B</span>
+    </div>
+    <div class="paper">
+      <metapost width="399" height="280" alt="A2B">
         beginfig(1)
           draw (0, 0)--(350, 275);
         endfig;
       </metapost>
-  </TD>
-</TR><TR>
-  <TD colspan="2">
-    <FONT size="-1">
-    <BR>
-    (On other systems, the command may be <I>mp A2B</I>.)
-    The other resulting file is
-    <A href="tutorial/A2Blog.html" target="_new">A2B.log</A>.
-    <BR><BR>
-      TeX notation for a PostScript point is "bp" (big point).
-      TeX allows also "pt", which is slightly less than one "bp":
-      <BR><BR>
-      <B>1pt is 1/72.27 of an inch.</BR>
-    </FONT>
-</TR><TR>
-  <TD colspan="2"><HR></TD>
+    </div>
+  </div>
+  <div class="note">
+    <p>(On other systems, the command may be <code>mp A2B</code>.) The other resulting
+    file is A2B.log.</p>
+    <p>TeX notation for a PostScript point is "bp" (big point). TeX allows also "pt",
+    which is slightly less than one "bp": <b>1pt is 1/72.27 of an inch.</b></p>
+  </div>
+  <pre class="source" hidden></pre>
+</article>
 
 <!-- LineSegments -->
-</TR><TR>
-  <TD width="190" valign="top">
-    <A name="LineSegments"></A>
-    <A href="tutorial/LineSegments.html" target="_new">LineSegments.mp</A>
-    <BR><BR>
-    <FONT size="-1">
-    <UL>
-      <LI>draw</LI>
-      <LI>drawarrow</LI>
-      <LI>fill</LI>
-      <LI>pickup pencircle</LI>
-    </UL>
-    The command <I>pickup pencircle scaled 2</I> increases line thickness
-    to 2 PostScript points. With <I>pickup pencircle scaled .5</I>, it is
-    set back to normal (default).
-    </FONT>
-  </TD><TD width="400">
-    <IMG src="/source/LineSegments.mp" width="401" height="282" border="0">
-  </TD>
-</TR><TR>
-  <TD colspan="2"><HR></TD>
+<article class="lesson" id="LineSegments" data-src="/source/LineSegments.mp">
+  <div class="lesson-head">
+    <span class="n">02</span><h2>LineSegments</h2><span class="file">LineSegments.mp</span>
+    <button type="button" class="show">Source</button>
+    <a class="try" href="/preview.html">Try it</a>
+  </div>
+  <div class="lesson-body">
+    <div class="text">
+      <ul class="tags"><li>draw</li><li>drawarrow</li><li>fill</li><li>pickup pencircle</li></ul>
+      <p>The command <code>pickup pencircle scaled 2</code> increases line thickness
+      to 2 PostScript points. With <code>pickup pencircle scaled .5</code>, it is
+      set back to normal (default).</p>
+    </div>
+    <div class="paper"><img src="/source/LineSegments.mp" width="401" height="282" alt="LineSegments"></div>
+  </div>
+  <pre class="source" hidden></pre>
+</article>
 
-<!--  Circles -->
-</TR><TR>
-  <TD width="190" valign="top">
-    <A name="Circles"></A>
-    <A href="tutorial/Circles.html" target="_new">Circles.mp</A>
-    <BR><BR>
-    <FONT size="-1">
-    <UL>
-      <LI>fullcircle</LI>
-      <LI>halfcircle</LI>
-      <LI>scaled</LI>
-      <LI>xscaled</LI>
-      <LI>yscaled</LI>
-      <LI>rotated</LI>
-      <LI>shifted</LI>
-    </UL>
-    In mathematics as in MetaPost, the <B>positive</B> sense of
-   rotation is <B>counterclockwise</B>. Thus the red halfcircle is
-   obtained (from the black one) by a rotation of +90 degrees,
-   whereas the blue halfcircle is obtained by a rotation of
-    -90 degrees.
-    </FONT>
-  </TD><TD width="400">
-    <IMG src="/source/Circles.mp" width="400" height="281" border="0">
-  </TD>
-</TR><TR>
-  <TD colspan="2"><HR></TD>
+<!-- Circles -->
+<article class="lesson" id="Circles" data-src="/source/Circles.mp">
+  <div class="lesson-head">
+    <span class="n">03</span><h2>Circles</h2><span class="file">Circles.mp</span>
+    <button type="button" class="show">Source</button>
+    <a class="try" href="/preview.html">Try it</a>
+  </div>
+  <div class="lesson-body">
+    <div class="text">
+      <ul class="tags"><li>fullcircle</li><li>halfcircle</li><li>scaled</li><li>xscaled</li><li>yscaled</li><li>rotated</li><li>shifted</li></ul>
+      <p>In mathematics as in MetaPost, the <b>positive</b> sense of
+      rotation is <b>counterclockwise</b>. Thus the red halfcircle is
+      obtained (from the black one) by a rotation of +90 degrees,
+      whereas the blue halfcircle is obtained by a rotation of
+      -90 degrees.</p>
+    </div>
+    <div class="paper"><img src="/source/Circles.mp" width="400" height="281" alt="Circles"></div>
+  </div>
+  <pre class="source" hidden></pre>
+</article>
 
-<!--  CircleParametrization -->
-</TR><TR>
-  <TD width="190" valign="top">
-    <A name="CircleParametrization"></A>
-    <A href="tutorial/CircleParametrization.html" target="_new">CircleParametrization.mp</A>
-    <BR><BR>
-    <FONT size="-1">
-    <UL>
-      <LI>point t of p</LI>
-      <LI>subpath (s, t) of p</LI>
-      <LI>cutbefore</LI>
-    </UL>
-    The points on a <I>fullcircle</I> have parameter values ranging from 0 to 8.
-    If a <I>path</I> is <I>transformed</I> (such as <I>scaled</I> or <I>rotated</I>),
-    the points keep their parameter values.
-    <BR><BR>
-    The ellipse at the lower left has undergone a rotation of 225 degrees. Therefore
-    the first half lies upside down (bold red color).
-    </FONT>
-  </TD><TD width="400">
-    <IMG src="/source/CircleParametrization.mp" width="400" height="281" border="0">
-  </TD>
-</TR><TR>
-  <TD colspan="2">
-    <FONT size="-1">
-    <BR>
-    The blue arrows in the right half of the figure are directed to the center of the
-    inner ellipse. They are
-    <center><I>cutbefore subpath (0, 4) of p2</I></center>
-    <BR>
-    (bold red) if they
-    start from above the center of p2, and
-    <BR><BR>
-    <center><I>cutbefore subpath (4, 8) of p2</I></center>
-    otherwise.
-    </FONT>
-  </TD>
-</TR><TR>
-  <TD colspan="2"><HR></TD>
+<!-- CircleParametrization -->
+<article class="lesson" id="CircleParametrization" data-src="/source/CircleParametrization.mp">
+  <div class="lesson-head">
+    <span class="n">04</span><h2>CircleParametrization</h2><span class="file">CircleParametrization.mp</span>
+    <button type="button" class="show">Source</button>
+    <a class="try" href="/preview.html">Try it</a>
+  </div>
+  <div class="lesson-body">
+    <div class="text">
+      <ul class="tags"><li>point t of p</li><li>subpath (s, t) of p</li><li>cutbefore</li></ul>
+      <p>The points on a <i>fullcircle</i> have parameter values ranging from 0 to 8.
+      If a <i>path</i> is <i>transformed</i> (such as <i>scaled</i> or <i>rotated</i>),
+      the points keep their parameter values.</p>
+      <p>The ellipse at the lower left has undergone a rotation of 225 degrees. Therefore
+      the first half lies upside down (bold red color).</p>
+    </div>
+    <div class="paper"><img src="/source/CircleParametrization.mp" width="400" height="281" alt="CircleParametrization"></div>
+  </div>
+  <div class="note">
+    <p>The blue arrows in the right half of the figure are directed to the center of the
+    inner ellipse. They are</p>
+    <span class="eq">cutbefore subpath (0, 4) of p2</span>
+    <p>(bold red) if they start from above the center of p2, and</p>
+    <span class="eq">cutbefore subpath (4, 8) of p2</span>
+    <p>otherwise.</p>
+  </div>
+  <pre class="source" hidden></pre>
+</article>
 
-<!--  BezierCurves -->
-</TR><TR>
-  <TD width="190" valign="top">
-    <A name="BezierCurves"></A>
-    <A href="tutorial/BezierCurves.html" target="_new">BezierCurves.mp</A>
-    <BR><BR>
-    <FONT size="-1">
-    <UL>
-      <LI>cubic Bezier curve</LI>
-      <LI>control points</LI>
-    </UL>
-    Each pair of consecutive points is connected by a cubic B&#233;zier curve
-    which needs, in order to be determined, two intermediate control points
-    in addition to the end points.
-    <BR><BR>
-    In the opposite figure, the additional control points and the connecting
-    line segments are drawn in red color.
-    </FONT>
-  </TD><TD width="400">
-    <IMG src="/source/BezierCurves.mp" width="400" height="281" border="0">
-  </TD>
+<!-- BezierCurves -->
+<article class="lesson" id="BezierCurves" data-src="/source/BezierCurves.mp">
+  <div class="lesson-head">
+    <span class="n">05</span><h2>BezierCurves</h2><span class="file">BezierCurves.mp</span>
+    <button type="button" class="show">Source</button>
+    <a class="try" href="/preview.html">Try it</a>
+  </div>
+  <div class="lesson-body">
+    <div class="text">
+      <ul class="tags"><li>cubic Bezier curve</li><li>control points</li></ul>
+      <p>Each pair of consecutive points is connected by a cubic B&#233;zier curve
+      which needs, in order to be determined, two intermediate control points
+      in addition to the end points.</p>
+      <p>In the opposite figure, the additional control points and the connecting
+      line segments are drawn in red color.</p>
+    </div>
+    <div class="paper"><img src="/source/BezierCurves.mp" width="400" height="281" alt="BezierCurves"></div>
+  </div>
+  <div class="note">
+    <p>MetaPost automatically calculates the control points in such a way that the
+    segments have the same direction at the interior knots.</p>
+  </div>
+  <pre class="source" hidden></pre>
+</article>
 
-</TR><TR>
-  <TD colspan="2">
-    <FONT size="-1">
-      <BR>
-      MetaPost automatically calculates the
-      control points in such a way that the segments have the same
-      direction at the interior knots.
-      <BR><BR>
-      <A href="tutorial/BezierDoc/Bezier.html">Cubic B&#233;zier curve (applet)</A>
-      &#160;&#160;&#160;&#160;
-      <A href="tutorial/BezierDoc/BezierDoc.html">Mathematics</A>
-    </FONT>
-  </TD>
+<!-- GraphSqrt -->
+<article class="lesson" id="GraphSqrt" data-src="/source/GraphSqrt.mp">
+  <div class="lesson-head">
+    <span class="n">06</span><h2>GraphSqrt</h2><span class="file">GraphSqrt.mp</span>
+    <button type="button" class="show">Source</button>
+    <a class="try" href="/preview.html">Try it</a>
+  </div>
+  <div class="lesson-body">
+    <div class="text">
+      <ul class="tags"><li>z points</li><li>direction</li></ul>
+      <p>Curves can be controlled by directions at the knots.</p>
+      <p>The black curve has been given the direction {up} at the origin,
+      while the gray curve has been given the same knots, but no
+      direction.</p>
+    </div>
+    <div class="paper"><img src="/source/GraphSqrt.mp" width="400" height="321" alt="GraphSqrt"></div>
+  </div>
+  <pre class="source" hidden></pre>
+</article>
 
-</TR><TR>
-  <TD colspan="2"><HR></TD>
+<!-- Paths -->
+<article class="lesson" id="Paths" data-src="/source/Paths.mp">
+  <div class="lesson-head">
+    <span class="n">07</span><h2>Paths</h2><span class="file">Paths.mp</span>
+    <button type="button" class="show">Source</button>
+    <a class="try" href="/preview.html">Try it</a>
+  </div>
+  <div class="lesson-body">
+    <div class="text">
+      <p>MetaPost paths are objects, as are numerics or strings. MetaPost
+      objects can be combined to form arrays. MetaPost arrays can be
+      addressed like, e.g., Java arrays.</p>
+      <p>In MetaPost, however, array indexes are not restricted to
+      nonnegative integers (i. e. natural numbers and 0).</p>
+      <p>In the figure to the right, the rectangles are <i>path</i>
+      objects combined in an array called <code>r[]</code>.</p>
+    </div>
+    <div class="paper"><img src="/source/Paths.mp" width="400" height="400" alt="Paths"></div>
+  </div>
+  <pre class="source" hidden></pre>
+</article>
 
-<!--  GraphSqrt -->
-</TR><TR>
-  <TD width="190" valign="top">
-    <A name="GraphSqrt"></A>
-    <A href="tutorial/GraphSqrt.html" target="_new">GraphSqrt.mp</A>
-    <BR><BR>
-    <FONT size="-1">
-    <UL>
-      <LI>z points</LI>
-      <LI>direction</LI>
-    </UL>
-    Curves can be controlled by directions at the knots.
-    <BR>
-    <BR>
-    The black curve has been given the direction {up} at the origin,
-    while the gray curve has been given the same knots, but no
-    direction.
-    </FONT>
-  </TD><TD width="400">
-    <IMG src="/source/GraphSqrt.mp" width="400" height="321" border="0">
-  </TD>
-</TR><TR>
-  <TD colspan="2"><HR></TD>
+<!-- StringLabels -->
+<article class="lesson" id="StringLabels" data-src="/source/StringLabels.mp">
+  <div class="lesson-head">
+    <span class="n">08</span><h2>StringLabels</h2><span class="file">StringLabels.mp</span>
+    <button type="button" class="show">Source</button>
+    <a class="try" href="/preview.html">Try it</a>
+  </div>
+  <div class="lesson-body">
+    <div class="text">
+      <ul class="tags"><li>string</li><li>catenation</li></ul>
+      <ul class="tags"><li>label</li><li>label.lft</li><li>label.rt</li><li>label.top</li><li>label.bot</li><li>label.ulft</li><li>...</li><li>label.lrt</li><li>dotlabel</li></ul>
+      <ul class="tags"><li>decimal</li></ul>
+      <p>MetaPost strings are objects, as are pairs or paths.
+      <i>string</i> objects (as well as <i>path</i> objects) can be catenated
+      with the operator <code>&amp;</code></p>
+      <p>The label commands allow string objects to be written into MetaPost graphics.</p>
+      <p>The <i>decimal</i> operator generates a <i>string</i> object from a
+      <i>numeric</i> object.</p>
+    </div>
+    <div class="paper"><img src="/source/StringLabels.mp" width="400" height="400" alt="StringLabels"></div>
+  </div>
+  <pre class="source" hidden></pre>
+</article>
 
-<!--  Paths -->
-</TR><TR>
-  <TD width="190" valign="top">
-    <A name="Paths"></A>
-    <A href="tutorial/Paths.html" target="_new">Paths.mp</A>
-    <BR><BR>
-    <FONT size="-1">
-    MetaPost paths are objects, as are numerics or strings. MetaPost
-    objects can be combined to form arrays. MetaPost arrays can be
-    addressed like, e.g., Java arrays.
-    <BR><BR>
-    In MetaPost, however, array indexes are not restricted to
-    nonnegative integers (i. e. natural numbers and 0).
-    <BR><BR>
-    In the figure to the right, the rectangles are <I>path</I>
-    objects combined in an array called <I>r[]</I>.
-    </FONT>
-  </TD><TD width="400">
-    <IMG src="/source/Paths.mp" width="400" height="400" border="0">
-  </TD>
-</TR><TR>
-  <TD colspan="2"><HR></TD>
-
-<!--  StringLabels -->
-</TR><TR>
-  <TD width="190" valign="top">
-    <A name="StringLabels"></A>
-    <A href="tutorial/StringLabels.html" target="_new">StringLabels.mp</A>
-    <BR><BR>
-    <FONT size="-1">
-    <UL>
-      <LI>string</LI>
-      <LI>catenation</LI>
-    </UL>
-    <UL>
-      <LI>label</LI>
-      <LI>label.lft</LI>
-      <LI>label.rt</LI>
-      <LI>label.top</LI>
-      <LI>label.bot</LI>
-      <LI>label.ulft</LI>
-      <LI>...</LI>
-      <LI>label.lrt</LI>
-      <LI>dotlabel</LI>
-    </UL>
-    <UL>
-      <LI>decimal</LI>
-    </UL>
-    MetaPost strings are objects, as are pairs or paths.
-    <I>string</I> objects (as well as <I>path</I> objects) can be catenated
-    with the operator <I>&amp;</I>
-    <BR><BR>
-    The label
-    commands allow string objects to be written into MetaPost graphics.
-    <BR><BR>
-    The <I>decimal</I> operator generates a <I>string</I> object from a
-    <I>numeric</I> object.
-    </FONT>
-  </TD><TD width="400">
-    <IMG src="/source/StringLabels.mp" width="400" height="400" border="0">
-  </TD>
-</TR><TR>
-  <TD colspan="2"><HR></TD>
-
-<!--  TeXLabels -->
-</TR><TR>
-  <TD width="190" valign="top">
-    <A name="TeXLabels"></A>
-    <A href="tutorial/TeXLabels.html" target="_new">TeXLabels.mp</A>
-    <BR><BR>
-    <FONT size="-1">
-    <UL>
-      <LI>btex...etex</LI>
-      <LI>verbatimtex...etex</LI>
-    </UL>
-    Instead of strings, the label commands accept TeX commands. These
-    have to be enclosed in &#171;btex ... etex&#187;.
-    <BR><BR>
-    The result is a MetaPost picture which can, e.g., be transformed
-    like any MetaPost <I>path</I>, <I>pair</I>, or <I>picture</I>
-    (or <I>pen</I> or <I>transform</I>). The labels at the right side
-    of the opposing picture have been rotated by 90 degrees
-    (bottom), and -90 degrees (top).
-    </FONT>
-  </TD><TD width="400">
-    <IMG src="/source/TeXLabels.mp" width="400" height="281" border="0">
-  </TD>
-</TR><TR>
-  <TD colspan="2">
-    <FONT size="-1">
-    <BR>
-    The btex...etex commands
-    cannot, alas, be passed to the label commands as MetaPost strings.
-    Background TeX commands like
-    &#171;\font\cyr=wncyr10&#187; can be executed if enclosed in  verbatimtex..etex.
-    </FONT>
-  </TD>
-</TR><TR>
-  <TD colspan="2"><HR></TD>
+<!-- TeXLabels -->
+<article class="lesson" id="TeXLabels" data-src="/source/TeXLabels.mp">
+  <div class="lesson-head">
+    <span class="n">09</span><h2>TeXLabels</h2><span class="file">TeXLabels.mp</span>
+    <button type="button" class="show">Source</button>
+    <a class="try" href="/preview.html">Try it</a>
+  </div>
+  <div class="lesson-body">
+    <div class="text">
+      <ul class="tags"><li>btex...etex</li><li>verbatimtex...etex</li></ul>
+      <p>Instead of strings, the label commands accept TeX commands. These
+      have to be enclosed in &#171;btex ... etex&#187;.</p>
+      <p>The result is a MetaPost picture which can, e.g., be transformed
+      like any MetaPost <i>path</i>, <i>pair</i>, or <i>picture</i>
+      (or <i>pen</i> or <i>transform</i>). The labels at the right side
+      of the opposing picture have been rotated by 90 degrees
+      (bottom), and -90 degrees (top).</p>
+    </div>
+    <div class="paper"><img src="/source/TeXLabels.mp" width="400" height="281" alt="TeXLabels"></div>
+  </div>
+  <div class="note">
+    <p>The btex...etex commands cannot, alas, be passed to the label commands as
+    MetaPost strings. Background TeX commands like &#171;<code>\font\cyr=wncyr10</code>&#187;
+    can be executed if enclosed in verbatimtex..etex.</p>
+  </div>
+  <pre class="source" hidden></pre>
+</article>
 
 <!-- whatever -->
-</TR><TR>
-  <TD width="190" valign="top">
-    <A name="whatever"></A>
-    <A href="tutorial/whatever.html" target="_new">whatever.mp</A>
-    <BR><BR>
-    <FONT size="-1">
-      The point of intersection z5 can be obtained with the
+<article class="lesson" id="whatever" data-src="/source/whatever.mp">
+  <div class="lesson-head">
+    <span class="n">10</span><h2>whatever</h2><span class="file">whatever.mp</span>
+    <button type="button" class="show">Source</button>
+    <a class="try" href="/preview.html">Try it</a>
+  </div>
+  <div class="lesson-body">
+    <div class="text">
+      <p>The point of intersection z5 can be obtained with the
       &#171;intersectionpoint&#187; operator from the paths z1--z3
-      and z2--z4.
-      <BR><BR>
-      However, as the paths z1--z4 and z2--z3 do not intersect,
+      and z2--z4.</p>
+      <p>However, as the paths z1--z4 and z2--z3 do not intersect,
       z7 cannot be obtained in the same way from these two paths.
-      Instead, z7 is obtained by the <I>equation</I>
-      <BR><BR>
-      z7=whatever[z1, z4]<BR>
-      =whatever[z2, z3].
-    </FONT>
-  </TD><TD width="400">
-    <IMG src="/source/whatever.mp" width="400" height="281" border="0">
-  </TD>
-</TR><TR>
-    <TD colspan="2">
-    <FONT size="-1">
-      The &#171;double equation&#187; <I>z7=whatever[z1, z4]=whatever[z2, z3]</I>
-      could be replaced with the two equations <I>z7=whatever[z1, z4]</I>
-      and <I>z7=whatever[z2, z3]</I>.
-      <BR><BR>
-      z6 is obtained by the equation
-      <I>z6=f[z1, z4]=g[z2, z3]</I>. However,
-      while the numeric variables <I>f</I> and <I>g</I> cannot be used in further
-      equations, the <I>whatever</I> can be used over and over again.
-      <BR><BR>
-      By the way: Omitting the parentheses in
-      <I>(z1--z3)intersectionpoint(z2--z4)</I> would cause MetaPost to try to calculate
-      <I>z1--(z3 intersectionpoint z2)--z4</I>, as &#171;intersectionpoint&#187; is a
-      secondary-level operator, while &#171;--&#187; is of expression level, i.e. has
-      minimum precedence. As the points z3 and z2 do not coincide, this attempt would
-      result in an error message saying that the paths z3 and z2 do not intersect. For
-      MetaPost, pairs like z2 and z3 are special paths, namely paths with length zero.
-      <BR><BR>
-      Both <I>whatever</I> and <I>intersectionpoint</I> are examples of macros defined
-      in the
-      <A href="tutorial/plainmp.html" target="_new">plain.mp</A>
-      file; they are not built-in MetaPost commands. This file shows how to define
-      new functions and operators. The binary operator <I>intersectionpoint</I> is defined
-      with the use of the built-in operator <I>intersectiontimes</I>. The `?' in the
-      definition of <I>whatever</I> is just an arbitrary variable name. MetaPost allows
-      variable names like `?', `!', or any combination of these two signs.
-    </FONT>
-  </TD>
-</TR><TR>
-  <TD colspan="2"><HR></TD>
+      Instead, z7 is obtained by the <i>equation</i></p>
+      <span class="eq">z7=whatever[z1, z4]<br>=whatever[z2, z3].</span>
+    </div>
+    <div class="paper"><img src="/source/whatever.mp" width="400" height="281" alt="whatever"></div>
+  </div>
+  <div class="note">
+    <p>The &#171;double equation&#187; <code>z7=whatever[z1, z4]=whatever[z2, z3]</code>
+    could be replaced with the two equations <code>z7=whatever[z1, z4]</code>
+    and <code>z7=whatever[z2, z3]</code>.</p>
+    <p>z6 is obtained by the equation <code>z6=f[z1, z4]=g[z2, z3]</code>. However,
+    while the numeric variables <i>f</i> and <i>g</i> cannot be used in further
+    equations, the <i>whatever</i> can be used over and over again.</p>
+    <p>By the way: Omitting the parentheses in
+    <code>(z1--z3)intersectionpoint(z2--z4)</code> would cause MetaPost to try to calculate
+    <code>z1--(z3 intersectionpoint z2)--z4</code>, as &#171;intersectionpoint&#187; is a
+    secondary-level operator, while &#171;--&#187; is of expression level, i.e. has
+    minimum precedence. As the points z3 and z2 do not coincide, this attempt would
+    result in an error message saying that the paths z3 and z2 do not intersect. For
+    MetaPost, pairs like z2 and z3 are special paths, namely paths with length zero.</p>
+    <p>Both <i>whatever</i> and <i>intersectionpoint</i> are examples of macros defined
+    in the plain.mp file; they are not built-in MetaPost commands. This file shows how
+    to define new functions and operators. The binary operator <i>intersectionpoint</i>
+    is defined with the use of the built-in operator <i>intersectiontimes</i>. The `?' in
+    the definition of <i>whatever</i> is just an arbitrary variable name. MetaPost allows
+    variable names like `?', `!', or any combination of these two signs.</p>
+  </div>
+  <pre class="source" hidden></pre>
+</article>
 
-<!--  Directions -->
-</TR><TR>
-  <TD width="190" valign="top">
-    <A name="Directions"></A>
-    <A href="tutorial/Directions.html" target="_new">Directions.mp</A>
-    <BR><BR>
-    <FONT size="-1">
-    <UL>
-      <LI>direction</LI>
-      <LI>tension</LI>
-    </UL>
-    Have you ever tried to digitize your signature?
-    I gave up after the first initial. Of course, once you are
-    successfull, you copy the result over and over again.
-    <BR>
-    <BR>
-    Directions can be indicated, e.g., in the form
-    {2,3} or, equivalently, {(2,3)} - which means the slope of a
-    line segment going 2 units to the right and 3 units up. {up}
-    is just an abbreviation for (0,1).
-    </FONT>
-  </TD><TD width="400">
-    <IMG src="/source/Directions.mp" width="401" height="294" border="0">
-  </TD>
-</TR><TR>
-  <TD colspan="2"><HR></TD>
+<!-- Directions -->
+<article class="lesson" id="Directions" data-src="/source/Directions.mp">
+  <div class="lesson-head">
+    <span class="n">11</span><h2>Directions</h2><span class="file">Directions.mp</span>
+    <button type="button" class="show">Source</button>
+    <a class="try" href="/preview.html">Try it</a>
+  </div>
+  <div class="lesson-body">
+    <div class="text">
+      <ul class="tags"><li>direction</li><li>tension</li></ul>
+      <p>Have you ever tried to digitize your signature?
+      I gave up after the first initial. Of course, once you are
+      successfull, you copy the result over and over again.</p>
+      <p>Directions can be indicated, e.g., in the form
+      {2,3} or, equivalently, {(2,3)} - which means the slope of a
+      line segment going 2 units to the right and 3 units up. {up}
+      is just an abbreviation for (0,1).</p>
+    </div>
+    <div class="paper"><img src="/source/Directions.mp" width="401" height="294" alt="Directions"></div>
+  </div>
+  <pre class="source" hidden></pre>
+</article>
 
-<!--  Times -->
-</TR><TR>
-  <TD width="190" valign="top">
-    <A name="Times"></A>
-    <A href="tutorial/Times.html" target="_new">Times.mp</A>
-    <BR><BR>
-    <FONT size="-1">
-    In the figure to the right, <I>p0</I> is defined as
-    <BR><BR>
-    <I>z0..z1..z2..z3</I>.
-    <BR><BR>
-    These knots have integer parameter values <I>i=0, 1, 2, 3</I>.
-    Every point of <I>p0</I> can be obtained with the
-    command
-    <BR><BR>
-    <I>point t of p0</I>,
-    <BR><BR>
-    and the slope of the tangent with
-    <BR><BR>
-    <I>direction t of p0</I>.
-    </FONT>
-  </TD><TD width="400">
-    <IMG src="/source/Times.mp" width="400" height="281" border="0">
-  </TD>
-</TR><TR>
-  <TD colspan="2"><HR></TD>
+<!-- Times -->
+<article class="lesson" id="Times" data-src="/source/Times.mp">
+  <div class="lesson-head">
+    <span class="n">12</span><h2>Times</h2><span class="file">Times.mp</span>
+    <button type="button" class="show">Source</button>
+    <a class="try" href="/preview.html">Try it</a>
+  </div>
+  <div class="lesson-body">
+    <div class="text">
+      <p>In the figure to the right, <i>p0</i> is defined as</p>
+      <span class="eq">z0..z1..z2..z3</span>
+      <p>These knots have integer parameter values <i>i=0, 1, 2, 3</i>.
+      Every point of <i>p0</i> can be obtained with the command</p>
+      <span class="eq">point t of p0</span>
+      <p>and the slope of the tangent with</p>
+      <span class="eq">direction t of p0</span>
+    </div>
+    <div class="paper"><img src="/source/Times.mp" width="400" height="281" alt="Times"></div>
+  </div>
+  <pre class="source" hidden></pre>
+</article>
 
-<!--  ForSuffixes -->
-</TR><TR>
-  <TD width="190" valign="top">
-    <A name="ForSuffixes"></A>
-    <A href="tutorial/ForSuffixes.html" target="_new">ForSuffixes.mp</A>
-    <BR><BR>
-    <FONT size="-1">
-    <UL>
-      <LI>forsuffixes</LI>
-      <LI>hide</LI>
-    </UL>
-    The control structure <I>forsuffixes ... endfor</I>
-    allows to write &#171;def&#187; and &#171;vardef&#187;
-    subroutines with arbitrarily varying numbers of arguments. In this example,
-    &#171;forsuffixes&#187; loops are used in the subroutines
-    &#171;Zyklus&#187;, &#171;Pfad&#187;, and &#171;Lote&#187;.
-    <BR><BR>
-    By the way, the type <I>color</I> is the only MetaPost type which is
-    not a type in METAFONT. So MetaPost has 9 data types, whereas
-    METAFONT has only 8.
-    </FONT>
-  </TD><TD width="400">
-    <IMG src="/source/ForSuffixes.mp" width="400" height="360" border="0" cache="no">
-  </TD>
-</TR><TR>
-  <TD colspan="2">
-    <FONT size="-1">
-    For the projection of 3D points onto the MetaPost picture,
-    the transformations t and Txy of &#171;Functions&#187; are used.
-    <BR><BR>
-    Notice the use of the <I>hide</I> command within the <I>forsuffixes</I>
-    loop of the <I>vardef</I> subroutine
-    <I>Pfad(text t)</I>!
-    </FONT>
-  </TD>
-</TR><TR>
-  <TD colspan="2"><HR></TD>
+<!-- ForSuffixes -->
+<article class="lesson" id="ForSuffixes" data-src="/source/ForSuffixes.mp">
+  <div class="lesson-head">
+    <span class="n">13</span><h2>ForSuffixes</h2><span class="file">ForSuffixes.mp</span>
+    <button type="button" class="show">Source</button>
+    <a class="try" href="/preview.html">Try it</a>
+  </div>
+  <div class="lesson-body">
+    <div class="text">
+      <ul class="tags"><li>forsuffixes</li><li>hide</li></ul>
+      <p>The control structure <i>forsuffixes ... endfor</i>
+      allows to write &#171;def&#187; and &#171;vardef&#187;
+      subroutines with arbitrarily varying numbers of arguments. In this example,
+      &#171;forsuffixes&#187; loops are used in the subroutines
+      &#171;Zyklus&#187;, &#171;Pfad&#187;, and &#171;Lote&#187;.</p>
+      <p>By the way, the type <i>color</i> is the only MetaPost type which is
+      not a type in METAFONT. So MetaPost has 9 data types, whereas
+      METAFONT has only 8.</p>
+    </div>
+    <div class="paper"><img src="/source/ForSuffixes.mp" width="400" height="360" cache="no" alt="ForSuffixes"></div>
+  </div>
+  <div class="note">
+    <p>For the projection of 3D points onto the MetaPost picture,
+    the transformations t and Txy of &#171;Functions&#187; are used.</p>
+    <p>Notice the use of the <i>hide</i> command within the <i>forsuffixes</i>
+    loop of the <i>vardef</i> subroutine <code>Pfad(text t)</code>!</p>
+  </div>
+  <pre class="source" hidden></pre>
+</article>
 
-<!--  RecursivePath -->
-</TR><TR>
-  <TD width="190" valign="top">
-    <A name="RecursivePath"></A>
-    <A href="tutorial/RecursivePath.html" target="_new">RecursivePath.mp</A>
-    <BR><BR>
-    <FONT size="-1">
-    This Hilbert curve of depth 6 (and 4096 knots) was calculated recursively by the <I>vardef</I>
-    subroutine
-    <BR><BR>
-    <I>hilbertPath(s, n)</I>.
-    <BR><BR>
-    This subroutine returns a <I>path</I>, not a <I>picture</I>. The maximum
-    depth which I could reach with main memory size=1000001 was 7 (a curve
-    with 16384 knots).
-    To calculate curve <I>n</I> from curve <I>n-1</I>, the following
-    <I>path</I> operators are used:
-    <UL>
-      <LI>reflectedabout(<I>pair</I>, <I>pair</I>)</LI>
-      <LI>point <I>numeric</I> of <I>path</I></LI>
-      <LI><I>path</I> catenation (&amp;)</LI>
-      <LI>reverse (reverse <I>path</I> parametrization)</LI>
-    </UL>
-     </FONT>
-  </TD><TD width="400">
-    <IMG src="/source/RecursivePath.mp" width="400" height="400" border="0">
-  </TD>
-</TR><TR>
-  <TD colspan="2"><HR></TD>
+<!-- RecursivePath -->
+<article class="lesson" id="RecursivePath" data-src="/source/RecursivePath.mp">
+  <div class="lesson-head">
+    <span class="n">14</span><h2>RecursivePath</h2><span class="file">RecursivePath.mp</span>
+    <button type="button" class="show">Source</button>
+    <a class="try" href="/preview.html">Try it</a>
+  </div>
+  <div class="lesson-body">
+    <div class="text">
+      <p>This Hilbert curve of depth 6 (and 4096 knots) was calculated recursively by
+      the <i>vardef</i> subroutine</p>
+      <span class="eq">hilbertPath(s, n)</span>
+      <p>This subroutine returns a <i>path</i>, not a <i>picture</i>. The maximum
+      depth which I could reach with main memory size=1000001 was 7 (a curve
+      with 16384 knots).
+      To calculate curve <i>n</i> from curve <i>n-1</i>, the following
+      <i>path</i> operators are used:</p>
+      <ul class="tags">
+        <li>reflectedabout(pair, pair)</li>
+        <li>point numeric of path</li>
+        <li>path catenation (&amp;)</li>
+        <li>reverse (reverse path parametrization)</li>
+      </ul>
+    </div>
+    <div class="paper"><img src="/source/RecursivePath.mp" width="400" height="400" alt="RecursivePath"></div>
+  </div>
+  <pre class="source" hidden></pre>
+</article>
 
 <!-- TikZ: added for mpresty in December 2026; not part of Urs Oswald's
      tutorial. Two of its figures redrawn in TikZ, and a plot. -->
-</TR><TR>
-  <TD colspan="2" align="center">
-    <FONT color="#0000FF" size="5">TikZ</FONT>
-    <BR><BR>
-    <FONT size="-1">
-    The examples below are not part of the original tutorial. They redraw
-    two of its figures in TikZ, which mpresty renders as well, so that the
-    two languages can be compared.
-    </FONT>
-  </TD>
-</TR><TR>
-  <TD colspan="2"><HR></TD>
+<div class="part" id="TikZ">
+  <span class="dot"></span><h2>In TikZ</h2><span class="rule"></span>
+</div>
+<p class="aside">The lessons below are not part of the original tutorial. They redraw
+two of its figures in TikZ, which mpresty renders as well, so that the two languages
+can be compared.</p>
 
 <!-- TikZ: A2B -->
-</TR><TR>
-  <TD width="190" valign="top">
-    <A name="TikZA2B"></A>
-    A2B in TikZ
-    <BR><BR>
-    <FONT size="-1">
-    The line of <A href="#A2B">A2B</A>, written inline in a
-    <I>&lt;tikz&gt;</I> element:
-    <BR><BR>
-      <I>\draw (0,0) -- (350bp,275bp);</I>
-    <BR><BR>
-    A bare number in TikZ means <B>centimeters</B>, so the PostScript
-    points have to be written as <B>bp</B>. The default line thickness
-    is <B>0.4pt</B>, a little thinner than MetaPost's 0.5bp.
-    <BR><BR>
-    mpresty wraps the <I>tikzpicture</I> in a LaTeX document that loads
-    TikZ, so nothing else needs to be written.
-    </FONT>
-  </TD><TD width="400">
-      <tikz width="399" border="0">
+<article class="lesson tikz" id="TikZA2B" data-inline="src-TikZA2B" data-gx="tikz">
+  <div class="lesson-head">
+    <span class="n">T1</span><h2>A2B in TikZ</h2><span class="file">inline</span>
+    <button type="button" class="show">Source</button>
+    <a class="try" href="/preview.html">Try it</a>
+  </div>
+  <div class="lesson-body">
+    <div class="text">
+      <p>The line of <a href="#A2B">A2B</a>, written inline in a
+      <code>&lt;tikz&gt;</code> element:</p>
+      <span class="eq">\draw (0,0) -- (350bp,275bp);</span>
+      <p>A bare number in TikZ means <b>centimeters</b>, so the PostScript
+      points have to be written as <b>bp</b>. The default line thickness
+      is <b>0.4pt</b>, a little thinner than MetaPost's 0.5bp.</p>
+      <p>mpresty wraps the <i>tikzpicture</i> in a LaTeX document that loads
+      TikZ, so nothing else needs to be written.</p>
+    </div>
+    <div class="paper">
+      <tikz width="399" alt="A2B in TikZ">
         \begin{tikzpicture}
           \draw (0,0) -- (350bp,275bp);
         \end{tikzpicture}
       </tikz>
-  </TD>
-</TR><TR>
-  <TD colspan="2"><HR></TD>
+    </div>
+  </div>
+  <pre class="source" hidden></pre>
+</article>
 
 <!-- TikZ: Circles -->
-</TR><TR>
-  <TD width="190" valign="top">
-    <A name="TikZCircles"></A>
-    <A href="/source/Circles.tikz" target="_new">Circles.tikz</A>
-    <BR><BR>
-    <FONT size="-1">
-    <UL>
-      <LI>circle[radius=r]</LI>
-      <LI>ellipse[x radius=a, y radius=b]</LI>
-      <LI>arc[start angle, end angle, radius]</LI>
-      <LI>rotate around</LI>
-      <LI>grid</LI>
-    </UL>
-    The figure of <A href="#Circles">Circles</A> again. Where MetaPost
-    transforms a <I>fullcircle</I> or <I>halfcircle</I> path, TikZ names
-    the shape and gives its radii; a half circle is an <I>arc</I> from
-    one angle to another, counterclockwise as in MetaPost.
-    <BR><BR>
-    The option <I>x=25bp, y=25bp</I> makes the unit <I>u</I> of
-    Circles.mp the unit of the coordinates, so the numbers are the same
-    as in the original.
-    </FONT>
-  </TD><TD width="400">
-    <IMG src="/source/Circles.tikz" width="400" height="281" border="0">
-  </TD>
-</TR><TR>
-  <TD colspan="2"><HR></TD>
+<article class="lesson tikz" id="TikZCircles" data-src="/source/Circles.tikz">
+  <div class="lesson-head">
+    <span class="n">T2</span><h2>Circles in TikZ</h2><span class="file">Circles.tikz</span>
+    <button type="button" class="show">Source</button>
+    <a class="try" href="/preview.html">Try it</a>
+  </div>
+  <div class="lesson-body">
+    <div class="text">
+      <ul class="tags"><li>circle[radius=r]</li><li>ellipse[x radius=a, y radius=b]</li><li>arc[start angle, end angle, radius]</li><li>rotate around</li><li>grid</li></ul>
+      <p>The figure of <a href="#Circles">Circles</a> again. Where MetaPost
+      transforms a <i>fullcircle</i> or <i>halfcircle</i> path, TikZ names
+      the shape and gives its radii; a half circle is an <i>arc</i> from
+      one angle to another, counterclockwise as in MetaPost.</p>
+      <p>The option <code>x=25bp, y=25bp</code> makes the unit <i>u</i> of
+      Circles.mp the unit of the coordinates, so the numbers are the same
+      as in the original.</p>
+    </div>
+    <div class="paper"><img src="/source/Circles.tikz" width="400" height="281" alt="Circles in TikZ"></div>
+  </div>
+  <pre class="source" hidden></pre>
+</article>
 
 <!-- TikZ: Plots -->
-</TR><TR>
-  <TD width="190" valign="top">
-    <A name="TikZPlots"></A>
-    <A href="/source/sincos.tikz" target="_new">sincos.tikz</A>
-    <BR><BR>
-    <FONT size="-1">
-    <UL>
-      <LI>pgfplots</LI>
-      <LI>axis</LI>
-      <LI>\addplot</LI>
-    </UL>
-    Graphs of functions, like <A href="#GraphSqrt">GraphSqrt</A>, are
-    easiest with the <I>pgfplots</I> package, which computes the points
-    and draws the axes.
-    <BR><BR>
-    A package must be loaded before <I>\begin{document}</I>. So this
-    source starts with <I>\usepackage{pgfplots}</I> and writes the
-    document itself, from <I>\begin{document}</I> to
-    <I>\end{document}</I>; mpresty then adds only the document class
-    and TikZ.
-    </FONT>
-  </TD><TD width="400">
-    <IMG src="/source/sincos.tikz" width="400" border="0">
-  </TD>
-</TR><TR>
-  <TD colspan="2"><HR></TD>
+<article class="lesson tikz" id="TikZPlots" data-src="/source/sincos.tikz">
+  <div class="lesson-head">
+    <span class="n">T3</span><h2>Plots</h2><span class="file">sincos.tikz</span>
+    <button type="button" class="show">Source</button>
+    <a class="try" href="/preview.html">Try it</a>
+  </div>
+  <div class="lesson-body">
+    <div class="text">
+      <ul class="tags"><li>pgfplots</li><li>axis</li><li>\addplot</li></ul>
+      <p>Graphs of functions, like <a href="#GraphSqrt">GraphSqrt</a>, are
+      easiest with the <i>pgfplots</i> package, which computes the points
+      and draws the axes.</p>
+      <p>A package must be loaded before <code>\begin{document}</code>. So this
+      source starts with <code>\usepackage{pgfplots}</code> and writes the
+      document itself, from <code>\begin{document}</code> to
+      <code>\end{document}</code>; mpresty then adds only the document class
+      and TikZ.</p>
+    </div>
+    <div class="paper"><img src="/source/sincos.tikz" width="400" alt="Plots"></div>
+  </div>
+  <pre class="source" hidden></pre>
+</article>
 
-</TR>
+    </main>
+  </div>
 
-<!-- Links -->
-<TR>
-  <TD colspan="2" align="center">
-    <table cellpadding="5" border="0"><tr>
-      <td valign="top"><FONT size="-2">
-    <A href="#A2B">A2B<A><BR>
-    <A href="#LineSegments">LineSegments<A><BR>
-    <A href="#Circles">Circles<A><BR>
-    <A href="#CircleParametrization">CircleParametrization<A><BR>
-    <A href="#BezierCurves">BezierCurves<A><BR>
-    <A href="#GraphSqrt">GraphSqrt<A><BR>
-    <A href="#Paths">Paths<A><BR>
-      </FONT></td><td>&#160;&#160;&#160;&#160;</td><td valign="top"><FONT size="-2">
-    <A href="#StringLabels">StringLabels<A><BR>
-    <A href="#TeXLabels">TeXLabels<A><BR>
-    <A href="#LaTeXLabels">LaTeXLabels<A><BR>
-    <A href="#Equations">Equations<A><BR>
-    <A href="#Mediation">Mediation<A><BR>
-    <A href="#Precedence">Precedence<A><BR>
-    <A href="#whatever">whatever<A><BR>
-      </FONT></td><td>&#160;&#160;&#160;&#160;</td><td valign="top"><FONT size="-2">
-    <A href="#Directions">Directions<A><BR>
-    <A href="#Times">Times<A><BR>
-    <A href="#Colors">Colors<A><BR>
-    <A href="#Slanted">Slanted<A><BR>
-    <A href="#Scaled">Scaled<A><BR>
-    <A href="#xScaled">xScaled<A><BR>
-    <A href="#zScaled">zScaled<A><BR>
-      </FONT></td><td>&#160;&#160;&#160;&#160;</td><td valign="top"><FONT size="-2">
-    <A href="#Transform">Transform<A><BR>
-    <A href="#Functions">Functions<A><BR>
-    <A href="#ForSuffixes">ForSuffixes<A><BR>
-    <A href="#Recursiveness">Recursiveness<A><BR>
-    <A href="#RecursivePath">RecursivePath<A><BR>
-    <A href="#ifthenInLabel">ifthenInLabel<A><BR>
-    <A href="#NewOperators">NewOperators<A><BR>
-      </FONT></td><td>&#160;&#160;&#160;&#160;</td><td valign="top"><FONT size="-2">
-    <A href="#DynamicTeXLabels">DynamicTeXLabels<A><BR>
-    <A href="#TextOnCurve">TextOnCurve<A><BR>
-      </FONT></td><td>&#160;&#160;&#160;&#160;</td><td valign="top"><FONT size="-2">
-    <A href="#TikZA2B">TikZ: A2B<A><BR>
-    <A href="#TikZCircles">TikZ: Circles<A><BR>
-    <A href="#TikZPlots">TikZ: Plots<A><BR>
-      </FONT></td>
-    </tr></table>
-  </TD>
-</TR><TR>
-  <TD colspan="2"><HR></TD>
-<!-- End of Links -->
-</TD></TR></TABLE>
+  <footer>
+    The tutorial text and its MetaPost figures are Urs Oswald's, from 2002; every figure
+    is rendered from its source by mpresty when the page is served. The TikZ lessons were
+    added in December 2026. Links to the original's other pages, which this site does not
+    have, have been left out.
+  </footer>
+</div>
 
-</CENTER>
-</BODY>
+<!-- The sources of the two inline figures, for Source and Try it. -->
+<script type="text/plain" id="src-A2B">
+beginfig(1)
+  draw (0, 0)--(350, 275);
+endfig;
+</script>
+<script type="text/plain" id="src-TikZA2B">
+\begin{tikzpicture}
+  \draw (0,0) -- (350bp,275bp);
+\end{tikzpicture}
+</script>
 
-</HTML>
+<script>
+(() => {
+  const engineOf = { mp: "metapost", gv: "graphviz", tikz: "tikz" };
+  const cmdOf = { metapost: "mpost", graphviz: "dot", tikz: "latex" };
+  const cache = new Map();
+
+  async function sourceOf(lesson) {
+    if (lesson.dataset.inline) {
+      return document.getElementById(lesson.dataset.inline).textContent.trim() + "\n";
+    }
+    const url = lesson.dataset.src;
+    if (!cache.has(url)) {
+      cache.set(url, fetch(url).then(r => {
+        if (!r.ok) throw new Error(r.status + " " + r.statusText);
+        return r.text();
+      }));
+    }
+    return cache.get(url);
+  }
+
+  function engine(lesson) {
+    if (lesson.dataset.gx) return lesson.dataset.gx;
+    const src = lesson.dataset.src;
+    return engineOf[src.slice(src.lastIndexOf(".") + 1)];
+  }
+
+  document.querySelectorAll(".lesson").forEach(lesson => {
+    const show = lesson.querySelector("button.show");
+    const pane = lesson.querySelector("pre.source");
+    show.setAttribute("aria-expanded", "false");
+
+    show.addEventListener("click", async () => {
+      const open = pane.hidden;
+      pane.hidden = !open;
+      show.setAttribute("aria-expanded", String(open));
+      show.textContent = open ? "Hide source" : "Source";
+      if (open && !pane.textContent) {
+        pane.textContent = "Loading…";
+        try { pane.textContent = await sourceOf(lesson); }
+        catch (e) { pane.textContent = "Could not load the source: " + e.message; }
+      }
+    });
+
+    // Hand the source to the preview page, which keeps its work in this key.
+    lesson.querySelector("a.try").addEventListener("click", async e => {
+      e.preventDefault();
+      try {
+        const gx = engine(lesson);
+        const code = await sourceOf(lesson);
+        localStorage.setItem("mpresty.preview", JSON.stringify({ gx, cmd: cmdOf[gx], code }));
+      } catch (_) { /* the preview opens with what it had */ }
+      location.href = "/preview.html";
+    });
+  });
+
+  // Highlight the lesson being read in the contents.
+  const links = new Map([...document.querySelectorAll(".toc a")]
+    .map(a => [a.getAttribute("href").slice(1), a]));
+  const seen = new Set();
+  const spy = new IntersectionObserver(entries => {
+    entries.forEach(e => e.isIntersecting ? seen.add(e.target.id) : seen.delete(e.target.id));
+    const lessons = [...document.querySelectorAll(".lesson")].filter(l => seen.has(l.id));
+    if (!lessons.length) return;
+    links.forEach(a => a.classList.remove("active"));
+    const a = links.get(lessons[0].id);
+    if (a) {
+      a.classList.add("active");
+      if (getComputedStyle(a.closest(".toc")).position === "static") return;
+      a.scrollIntoView({ block: "nearest" });
+    }
+  }, { rootMargin: "-20% 0px -55% 0px" });
+  document.querySelectorAll(".lesson").forEach(l => spy.observe(l));
+})();
+</script>
+</body>
+</html>
