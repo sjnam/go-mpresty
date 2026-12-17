@@ -100,6 +100,10 @@
       </FONT></td><td>&#160;&#160;&#160;&#160;</td><td valign="top"><FONT size="-2">
     <A href="#DynamicTeXLabels">DynamicTeXLabels<A><BR>
     <A href="#TextOnCurve">TextOnCurve<A><BR>
+      </FONT></td><td>&#160;&#160;&#160;&#160;</td><td valign="top"><FONT size="-2">
+    <A href="#TikZA2B">TikZ: A2B<A><BR>
+    <A href="#TikZCircles">TikZ: Circles<A><BR>
+    <A href="#TikZPlots">TikZ: Plots<A><BR>
       </FONT></td>
     </tr></table>
   </TD>
@@ -578,6 +582,107 @@
 </TR><TR>
   <TD colspan="2"><HR></TD>
 
+<!-- TikZ: added for mpresty in December 2026; not part of Urs Oswald's
+     tutorial. Two of its figures redrawn in TikZ, and a plot. -->
+</TR><TR>
+  <TD colspan="2" align="center">
+    <FONT color="#0000FF" size="5">TikZ</FONT>
+    <BR><BR>
+    <FONT size="-1">
+    The examples below are not part of the original tutorial. They redraw
+    two of its figures in TikZ, which mpresty renders as well, so that the
+    two languages can be compared.
+    </FONT>
+  </TD>
+</TR><TR>
+  <TD colspan="2"><HR></TD>
+
+<!-- TikZ: A2B -->
+</TR><TR>
+  <TD width="190" valign="top">
+    <A name="TikZA2B"></A>
+    A2B in TikZ
+    <BR><BR>
+    <FONT size="-1">
+    The line of <A href="#A2B">A2B</A>, written inline in a
+    <I>&lt;tikz&gt;</I> element:
+    <BR><BR>
+      <I>\draw (0,0) -- (350bp,275bp);</I>
+    <BR><BR>
+    A bare number in TikZ means <B>centimeters</B>, so the PostScript
+    points have to be written as <B>bp</B>. The default line thickness
+    is <B>0.4pt</B>, a little thinner than MetaPost's 0.5bp.
+    <BR><BR>
+    mpresty wraps the <I>tikzpicture</I> in a LaTeX document that loads
+    TikZ, so nothing else needs to be written.
+    </FONT>
+  </TD><TD width="400">
+      <tikz width="399" border="0">
+        \begin{tikzpicture}
+          \draw (0,0) -- (350bp,275bp);
+        \end{tikzpicture}
+      </tikz>
+  </TD>
+</TR><TR>
+  <TD colspan="2"><HR></TD>
+
+<!-- TikZ: Circles -->
+</TR><TR>
+  <TD width="190" valign="top">
+    <A name="TikZCircles"></A>
+    <A href="/source/Circles.tikz" target="_new">Circles.tikz</A>
+    <BR><BR>
+    <FONT size="-1">
+    <UL>
+      <LI>circle[radius=r]</LI>
+      <LI>ellipse[x radius=a, y radius=b]</LI>
+      <LI>arc[start angle, end angle, radius]</LI>
+      <LI>rotate around</LI>
+      <LI>grid</LI>
+    </UL>
+    The figure of <A href="#Circles">Circles</A> again. Where MetaPost
+    transforms a <I>fullcircle</I> or <I>halfcircle</I> path, TikZ names
+    the shape and gives its radii; a half circle is an <I>arc</I> from
+    one angle to another, counterclockwise as in MetaPost.
+    <BR><BR>
+    The option <I>x=25bp, y=25bp</I> makes the unit <I>u</I> of
+    Circles.mp the unit of the coordinates, so the numbers are the same
+    as in the original.
+    </FONT>
+  </TD><TD width="400">
+    <IMG src="/source/Circles.tikz" width="400" height="281" border="0">
+  </TD>
+</TR><TR>
+  <TD colspan="2"><HR></TD>
+
+<!-- TikZ: Plots -->
+</TR><TR>
+  <TD width="190" valign="top">
+    <A name="TikZPlots"></A>
+    <A href="/source/sincos.tikz" target="_new">sincos.tikz</A>
+    <BR><BR>
+    <FONT size="-1">
+    <UL>
+      <LI>pgfplots</LI>
+      <LI>axis</LI>
+      <LI>\addplot</LI>
+    </UL>
+    Graphs of functions, like <A href="#GraphSqrt">GraphSqrt</A>, are
+    easiest with the <I>pgfplots</I> package, which computes the points
+    and draws the axes.
+    <BR><BR>
+    A package must be loaded before <I>\begin{document}</I>. So this
+    source starts with <I>\usepackage{pgfplots}</I> and writes the
+    document itself, from <I>\begin{document}</I> to
+    <I>\end{document}</I>; mpresty then adds only the document class
+    and TikZ.
+    </FONT>
+  </TD><TD width="400">
+    <IMG src="/source/sincos.tikz" width="400" border="0">
+  </TD>
+</TR><TR>
+  <TD colspan="2"><HR></TD>
+
 </TR>
 
 <!-- Links -->
@@ -619,6 +724,10 @@
       </FONT></td><td>&#160;&#160;&#160;&#160;</td><td valign="top"><FONT size="-2">
     <A href="#DynamicTeXLabels">DynamicTeXLabels<A><BR>
     <A href="#TextOnCurve">TextOnCurve<A><BR>
+      </FONT></td><td>&#160;&#160;&#160;&#160;</td><td valign="top"><FONT size="-2">
+    <A href="#TikZA2B">TikZ: A2B<A><BR>
+    <A href="#TikZCircles">TikZ: Circles<A><BR>
+    <A href="#TikZPlots">TikZ: Plots<A><BR>
       </FONT></td>
     </tr></table>
   </TD>

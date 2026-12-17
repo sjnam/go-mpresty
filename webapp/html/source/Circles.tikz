@@ -1,0 +1,22 @@
+% Circles.mp of the tutorial, redrawn in TikZ. The unit u = 25bp of the
+% original is made the unit of the coordinates, so the numbers are the same.
+\begin{tikzpicture}[x=25bp, y=25bp, line width=.5bp]
+  % --- Grid ---
+  \draw[black!30] (0,0) grid (10,7);
+  % --- End Grid ---
+  \draw (0,0) rectangle (10,7);
+
+  % circle and ellipse
+  \draw (5,5.2) circle[radius=1.5];
+  \draw (5,2.2) ellipse[x radius=1.5, y radius=.6];
+  \draw (8,5.2) ellipse[x radius=.6, y radius=1.5];
+  \filldraw[fill=black!10, rotate around={45:(8,2.2)}]
+    (8,2.2) ellipse[x radius=1.5, y radius=.6];
+
+  % arc
+  \draw (2.5,5) arc[start angle=0, end angle=180, radius=1];
+  \begin{scope}[line width=1.5bp]
+    \draw[red]  (1.5,5) arc[start angle=90,  end angle=270, radius=1];
+    \draw[blue] (1.5,2) arc[start angle=-90, end angle=90,  radius=1];
+  \end{scope}
+\end{tikzpicture}
