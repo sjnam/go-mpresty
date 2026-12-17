@@ -15,8 +15,11 @@ make run
 Or with Docker, which brings the engines with it:
 
 ```bash
-docker compose up -d
+docker compose up -d --build
 ```
+
+`--build` rebuilds the image from the current source; without it, Compose
+reuses an image built earlier, which may lack newer engines.
 
 Then visit <http://localhost:8080/tutorial.html>, or try your own source at
 <http://localhost:8080/preview.html>.
