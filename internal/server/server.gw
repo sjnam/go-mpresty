@@ -1,6 +1,6 @@
 \def\title{SERVER}
 
-@i ../../types.gw
+@i ../../limbo.gw
 
 @* Introduction.
 In the OpenResty version of mpresty the web server was nginx itself, and its

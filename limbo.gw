@@ -1,0 +1,16 @@
+% The limbo shared by every web in mpresty, read with @@i ../../limbo.gw
+% at the top of each web's own limbo.
+
+% \MP/ sets the name MetaPost in Knuth's logo font, as \GO/ sets Go.
+\font\tenlogo=logo10
+\def\MP/{{\tenlogo META}\-{\tenlogo POST}}
+
+% \TikZ/ in its own spelling, with the k in italics; \LaTeX\ as plain TeX
+% has never defined it, after the logo in latex.ltx.
+\def\TikZ/{Ti{\it k\/}Z}
+\def\LaTeX{L\kern-.36em{\setbox0\hbox{T}\vbox to\ht0{\hbox{\sevenrm A}\vss}}%
+  \kern-.15em\TeX}
+
+% No @@s directives here: make doc runs gweave -gotypes, which asks the Go
+% type checker for every qualified name pkg.Name that is a type, and sets it
+% in bold. Add @@s or @@f only to overrule what the checker finds.

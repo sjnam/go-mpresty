@@ -1,6 +1,6 @@
 \def\title{CACHE}
 
-@i ../../types.gw
+@i ../../limbo.gw
 
 @* Introduction.
 The OpenResty version of mpresty kept the bodies of remote graphics sources

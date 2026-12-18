@@ -1,6 +1,6 @@
 \def\title{HTMLDOC}
 
-@i ../../types.gw
+@i ../../limbo.gw
 
 @* Introduction.
 The OpenResty version of mpresty read its pages with {\it gumbo}, Google's

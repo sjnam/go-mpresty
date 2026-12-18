@@ -1,6 +1,6 @@
 \def\title{RENDER}
 
-@i ../../types.gw
+@i ../../limbo.gw
 
 @* Introduction.
 Some years ago I wrote mpresty, a small web application on OpenResty, which

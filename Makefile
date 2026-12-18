@@ -38,11 +38,14 @@ tangle: $(GOSRC)
 %.go: %.gw
 	cd $(@D) && $(GTANGLE) $(<F)
 
+# gweave -gotypes reads the tangled Go to learn which names are types, so
+# the webs are tangled first.
+#
 # A fatal TeX error leaves only a lowercase `error' in the log, which WARNS
 # does not catch, so check that the PDF was made as well.
-doc:
+doc: tangle
 	@for w in $(WEBS); do d=$${w%/*}; n=$${w##*/}; \
-	  (cd $$d && rm -f $$n.pdf && $(GWEAVE) $$n.gw >/dev/null && \
+	  (cd $$d && rm -f $$n.pdf && $(GWEAVE) -gotypes $$n.gw >/dev/null && \
 	   $(LUATEX) $$n.tex >/dev/null </dev/null; \
 	   if [ -s $$n.pdf ]; then echo "$$d/$$n.pdf: `grep -ac $(WARNS) $$n.log` warnings"; \
 	   else echo "$$d/$$n.pdf: NOT PRODUCED (see $$d/$$n.log)"; exit 1; fi) || exit 1; \

@@ -1,6 +1,6 @@
 \def\title{MPRESTY}
 
-@i ../../types.gw
+@i ../../limbo.gw
 
 @* Introduction.
 This is the command \.{mpresty}, which serves a document root and turns the
