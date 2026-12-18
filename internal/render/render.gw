@@ -136,7 +136,7 @@ var Graphviz = &Renderer{
 	},
 }
 
-@* \TikZ/.
+@* TikZ.
 In December 2026 I added a third engine, Till Tantau's \TikZ/, which is
 what most people who draw in \LaTeX\ draw with these days. It has no SVG
 output of its own, so it takes two runs: \LaTeX\ typesets the picture into a
