@@ -4,6 +4,27 @@ A web server that turns MetaPost, Graphviz and TikZ source written inside an
 HTML page into SVG images. It is a Go port of
 [mpresty](https://github.com/sjnam/mpresty), which used OpenResty and Lua.
 
+## Why
+
+Putting a geometric figure on a web page usually means a detour outside the
+page: write the source, run `mpost`, `dot` or `latex`, convert the output to
+an image format browsers understand, copy the file into the site, link it with
+`<img>`, and do it all again after every change. go-mpresty takes the detour
+away.
+
+- **Write the figure where it goes.** The source sits in the HTML page, or in
+  a file an `<img>` points at. There is no build step and no image file to
+  keep in sync with its source: edit the source, reload the page, and the
+  figure is redrawn.
+- **Draw once, serve many times.** A rendered SVG is kept in `images/` under a
+  name made from the command and a checksum of the source. Later requests
+  find the file and serve it without running an engine, even after the server
+  restarts. A changed source gets a new name, so a stale figure is never
+  served.
+- **No wasted work under load.** The figures of a page are rendered in
+  parallel, and when several requests ask for the same new figure at once,
+  the engine runs only once and they all share the result.
+
 ## Getting started
 
 With Go, MetaPost, Graphviz, and LaTeX with TikZ and `dvisvgm` installed:
@@ -57,8 +78,9 @@ endfig;
 - TikZ source is placed in a LaTeX document that loads `tikz`. To load other
   packages, such as `pgfplots`, write `\usepackage` lines followed by
   `\begin{document}` ... `\end{document}`.
-- Rendered images are cached. Add `cache="no"` to an element to rebuild that
-  image, or `?debug` to the page URL to rebuild them all.
+- Rendered images are reused as described above. Add `cache="no"` to an
+  element to rebuild that image, or `?debug` to the page URL to rebuild them
+  all. Deleting `images/` is safe; its files are drawn again on demand.
 - If a source fails to render, the engine log appears in place of the image.
 
 Run `./mpresty -h` for the server's options.
