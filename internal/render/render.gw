@@ -8,36 +8,36 @@ An author writes \MP/, Graphviz or \TikZ/ source straight into an HTML page,
 $$\vbox{\halign{\.{#}\hfil\cr
 <metapost width="200">\cr
 beginfig(1)\cr
-\ \ draw fullcircle scaled 2cm;\cr
+\quad draw fullcircle scaled 2cm;\cr
 endfig;\cr
 </metapost>\cr}}$$
 and the reader of the page sees a circle. Somewhere on the way the element
 must become an \.{<img>} that points at an SVG file. This package is where
-that happens. It does the same for an ordinary \.{<img src="tree.mp">}, where
-the extension of the source file chooses the engine.
+that happens, and we are going to follow that very circle through it.
 
 The simplest program for the job is easy to imagine. For each graphics element
 in the page, write its body to a file, run the engine on the file, and
-replace the element by an \.{<img>}. That is a dozen lines, and it works. It
-just has four faults, and the rest of this package is what it takes to mend
-them:
+replace the element by an \.{<img>}. That is hardly a page of code, and it
+works. It just has four faults:
 \smallskip
-\item{$\bullet$} It draws every figure again for every reader. So a picture is
-kept, under a name computed from its source, and drawn only if there is none
-by that name.
-\item{$\bullet$} It draws one figure after another, though the computer has
-many processors. So the figures of a page are drawn in parallel.
-\item{$\bullet$} One misspelled figure, or one that loops forever, ruins the
-whole page. So each figure fails by itself, and has a deadline to meet.
-\item{$\bullet$} It does whatever the source says, and \MP/ source can say
-``read the password file.'' So the engines are confined.
+\item{1.} It draws every figure again for every reader.
+\item{2.} It draws one figure after another, though the computer has many
+processors.
+\item{3.} One misspelled figure, or one that loops forever, ruins the whole
+page.
+\item{4.} It does whatever the source says, and \MP/ source can say ``read
+the password file.''
 \smallskip\noindent
-The first two get in each other's way, because two readers may want the same
-new figure at the same time; that is the subtlest point of the package, and we
-shall come to it in the part on running an engine.
+I shall present the simple program first, and then mend its faults one by one,
+each in a part of its own. The first two repairs are worth some numbers. The
+benchmark page of the sample site has 39 figures. On my computer, which has
+ten processors, the page takes 11.3 seconds if they are drawn one after
+another, 2.0 seconds if they are drawn in parallel, and less than two
+thousandths of a second if they have all been drawn before.
 
-@ Here is the path of one node through the package. Most nodes take the short
-way along the top, since most pages are read more often than they are written:
+@ When everything is mended, the path of a figure looks like this. Most
+figures take the short way along the top, since most pages are read more often
+than they are written:
 $$\mplibcode
 beginfig(1)
   numeric u; u:=1cm;
@@ -67,24 +67,12 @@ endfig;
 An error anywhere leads straight to ``rewrite node,'' only then the node
 becomes a message in red.
 
-@ Drawing in parallel has a price, which is best paid before writing any code.
-While a node is being rendered, there is a good deal to remember about it: the
-command to run, the source, whether the cache may be used. The natural place
-for all that is a field of the object that describes the engine, and it is
-the wrong place, because thirty goroutines share that object. One would set
-the command to \.{neato}, another to \.{dot}, and then the first would run
-\.{dot}; not often, and never while anybody is watching.
-
-So in this package a |Renderer| is immutable configuration, shared freely by
-every request, and everything that varies from one node to the next travels as
-a local variable of the goroutine that renders it. The |Processor| holds only
-configuration and a few concurrency-safe helpers, so a single one serves the
-whole server.
-
-@ With that settled, here is the skeleton of the package. I explain the
-engines first, then the processor that drives them, and then what happens to
-one node, step by step. Confinement has a part of its own near the end, since
-it can be understood, and even switched off, by itself.
+@ The skeleton of the package tells little of this story, because the story
+does not run from the top of a \GO/ file to the bottom. The two structures that
+hold everything together, |Options| and |Processor|, start out almost empty,
+and each part adds the fields that it needs; a section without a word of
+commentary does only that, for the fields just spoken of. When all of them
+have been explained, there is a constructor that fills them in.
 @c
 package render
 
@@ -93,6 +81,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -114,31 +103,26 @@ import (
 	"github.com/sjnam/go-mpresty/internal/htmldoc"
 )
 
-@<Renderers@>
-@<Updaters@>
-@<The processor@>
+@<Types and constants@>
+@<Engines@>
 @<Functions@>
 
-@* Renderers.
-A |Renderer| describes one graphics engine: the element it claims, the
-extension of its source files, the command that runs it, and how to dress the
-author's source for the engine.
+@* One circle.
+To draw the circle we must know four things about \MP/: that it is meant by
+the element \.{<metapost>}, what its source files are called, how to prepare
+an author's source for it, and how to run it. A |Renderer| holds the answers.
+|Tag| is the name of the element and |Ext| the extension of the files. |Wrap|
+turns the author's source into the text the engine reads; a renderer without
+it hands the source over as it is.
 
-How should it describe the command? A string for the shell comes to mind
-first, with the \.{cmd} attribute of the element pasted in. But then an
-attribute like \.{cmd="mpost; rm -rf ."} would be taken at its word. So
-|Command| returns argument vectors that run without a shell, and whatever is
-in \.{cmd} can be no more than one harmless word; and the list |Commands|
-bounds even that. The processor runs the vectors one after another inside a
-job directory that already holds the source, named \.{fname} plus the
-extension |Ext|, stops at the first that fails, and expects the last to leave
-\.{fname.svg} there. \MP/ and Graphviz need only one; \TikZ/ needs two.
-
-|Wrap| turns the author's source into the text the engine reads. Until
-December 2026 that was a fixed preamble and postamble around the source, which
-is all \MP/ needs; but \TikZ/ needs to look at the source first, so now it is
-a function. A renderer without |Wrap| hands the source over as it is.
-@<Renderers@>=
+|Command| says how to run the engine on the file called \.{fname} plus the
+extension. Its result is a list of commands, because some engines need more
+than one; they run one after another, and the last must leave a file
+\.{fname.svg}. The program it runs may vary as well, for an author can name
+another with the attribute \.{cmd}. |Cmd| is the one to run otherwise, and
+|Commands| are all that are allowed. That choice does not concern the circle,
+and will wait until we have more engines.
+@<Types and constants@>=
 type Renderer struct {
 	Tag      string
 	Ext      string
@@ -161,7 +145,7 @@ of the \MP/ manual).
 Every source gets an \.{end}, which authors would otherwise forget, or
 wonder about. It stands on a line of its own, so that a source ending in a
 comment still terminates.
-@<Renderers@>=
+@<Engines@>=
 var MetaPost = &Renderer{
 	Tag:      "metapost",
 	Ext:      "mp",
@@ -176,335 +160,29 @@ var MetaPost = &Renderer{
 	},
 }
 
-@ Graphviz is simpler: every layout engine in the family takes the same
-options, so an author may pick any of them with \.{cmd}.
-@<Renderers@>=
-var Graphviz = &Renderer{
-	Tag: "graphviz",
-	Ext: "gv",
-	Cmd: "dot",
-	Commands: []string{
-		"dot", "neato", "fdp", "sfdp", "twopi", "circo", "osage", "patchwork",
-	},
-	Command: func(cmd, fname string) [][]string {
-		return [][]string{{cmd, "-Tsvg", fname + ".gv", "-o", fname + ".svg"}}
-	},
-}
+@ So this is what \MP/ will read for our circle. The empty lines are there
+because the author began a new line after \.{<metapost>}, and another before
+\.{</metapost>}:
+$$\vbox{\halign{\.{#}\hfil\cr
+prologues:=3;\cr
+outputtemplate:="\%j.svg";\cr
+outputformat:="svg";\cr
+\cr
+beginfig(1)\cr
+\quad draw fullcircle scaled 2cm;\cr
+endfig;\cr
+\cr
+end\cr}}$$
 
-@* TikZ.
-In December 2026 I added a third engine, Till Tantau's \TikZ/, which is
-what most people who draw in \LaTeX\ draw with these days. It has no SVG
-output of its own, so it takes two runs: \LaTeX\ typesets the picture into a
-DVI file, and Martin Gieseking's \.{dvisvgm} turns that into SVG. The
-option \.{--no-fonts} makes \.{dvisvgm} draw every glyph as a path, for the
-same reason that \MP/ gets \.{prologues:=3}.
-
-The \.{cmd} attribute picks the \TeX\ engine: \.{latex}, which is pdf\TeX\
-writing DVI, or \.{dvilualatex}, its Lua\TeX\ twin, for an author who wants
-Unicode labels or \.{luatexko}. Both write a \.{.dvi} file that
-\.{dvisvgm} reads, and \.{latex} names it after the source file even though
-the source ends in \.{.tikz}.
-
-The option \.{-no-shell-escape} matters as much here as anywhere. \TeX\ Live
-lets \.{\\write18} run a short list of ``safe'' programs by default, and the
-preview runs \TeX\ posted by anybody, so I turn even that off. Writing is
-already confined by \.{openout\_any}, and reading by Landlock, as for \MP/.
-And \.{-halt-on-error} stops \LaTeX\ at the first error, which is then at the
-end of its output, where the processor looks for it; carrying on after an
-error would only bury it.
-@<Renderers@>=
-var TikZ = &Renderer{
-	Tag:      "tikz",
-	Ext:      "tikz",
-	Cmd:      "latex",
-	Commands: []string{"latex", "dvilualatex"},
-	Wrap:     wrapTikZ,
-	Command: func(cmd, fname string) [][]string {
-		return [][]string{
-			{cmd, "-interaction=nonstopmode", "-halt-on-error", "-no-shell-escape", fname + ".tikz"},
-			{"dvisvgm", "--no-fonts", "-o", fname + ".svg", fname + ".dvi"},
-		}
-	},
-}
-
-@ An author usually writes nothing but a \.{tikzpicture}, and |wrapTikZ|
-makes a document around it. But \.{\\usepackage} is allowed only before
-\.{\\begin\{document\}}, and \.{pgfplots}, for one, is a package. So an
-author who needs one writes the rest of the document, from the
-\.{\\usepackage} lines on, and |wrapTikZ| supplies only the class and \TikZ/.
-I tell the two apart by looking for \.{\\begin\{document\}}. The closing
-\.{\\end\{document\}} I add either way: \LaTeX\ stops reading at the
-author's own, so a second one is never seen.
-
-The class option \.{dvisvgm} reaches \TikZ/, \.{xcolor} and \.{graphicx}
-alike and tells them which driver will read the DVI. Without it they assume
-\.{dvips} and write PostScript, which \.{dvisvgm} can only interpret with
-Ghostscript's help. Lacking it, \.{dvisvgm} quietly drops every line and keeps
-only the text; my first circle came out as an SVG nine points wide holding a
-lonely label. With the option the drawing arrives as SVG to begin with, and
-Ghostscript is not needed at all.
-
-The program \.{dvisvgm} crops the picture to what is drawn, so the page size of
-\.{article} does not matter, but its page number would: it would be drawn, and
-the picture would stretch down to it. Hence \.{\\pagestyle\{empty\}}. The
-class \.{standalone} would do the cropping itself, but it lives in a large
-package of its own on Debian, and nothing needs it.
-@<Functions@>=
-func wrapTikZ(source string) string {
-	const preamble = "\\documentclass[dvisvgm]{article}\n\\usepackage{tikz}\n\\pagestyle{empty}\n"
-	begin := "\\begin{document}\n"
-	if strings.Contains(source, `\begin{document}`) {
-		begin = ""
-	}
-	return preamble + begin + source + "\n\\end{document}\n"
-}
-
-@* Updaters.
-Once a node's SVG exists, something must rewrite the node. Usually it becomes
-an \.{<img>}, but not always: \.{exemples.html} shows the source above each
-picture, for instance. So the rewrite is a function, an |UpdateNodeFunc|, and
-the server chooses it. Its arguments are the document, the element that
-carried the source, the URI of the SVG, and the graphics source itself.
-
-A page may want one rewrite for all its figures, or a different one for each
-kind, and |Updaters| holds both forms at once. For a given tag the entry of
-|ByTag| wins; failing that, |Default|; failing both, |DefaultUpdateNode|
-below.
-@<Updaters@>=
-type UpdateNodeFunc func(doc, node *htmldoc.Node, uri, content string)
-
-type Updaters struct {
-	Default UpdateNodeFunc
-	ByTag   map[string]UpdateNodeFunc
-}
-
-@ By default the node becomes an \.{<img>}, keeps whatever attributes the
-author gave it, and gets a width of 300 pixels unless the author gave one.
-@<Functions@>=
-func DefaultUpdateNode(doc, node *htmldoc.Node, uri, content string) {
-	htmldoc.Rename(node, "img")
-	htmldoc.SetAttr(node, "src", uri)
-	if !htmldoc.HasAttr(node, "width") {
-		htmldoc.SetAttr(node, "width", "300")
-	}
-}
-
-@* The processor.
-A |Processor| is configured once, from |Options|, and then renders any number
-of documents, concurrently. Every option has a sensible default, so the zero
-|Options| with only |Root| filled in is a working configuration. The sources
-are read under |Root|, and the rendered SVGs go to |WorkDir|, relative to it.
-|Timeout| is the wall-clock budget of one engine run, and |MaxJobs| the
-number of runs at once. |Cache| and |Client| keep and fetch the remote
-sources, and |Confine| confines the engines' file reads, on Linux only.
-@<The processor@>=
-type Options struct {
-	Root      string
-	WorkDir   string
-	Timeout   time.Duration
-	MaxJobs   int
-	Cache     *cache.Cache
-	Client    *http.Client
-	Renderers []*Renderer
-	Confine   bool
-	Logger    *slog.Logger
-}
-
-@ The processor keeps its renderers twice, by tag for the custom elements and
-by extension for the \.{<img>} form. The |singleflight.Group| makes identical
-concurrent renders collapse into one engine run; more of it later.
-@<The processor@>=
-type Processor struct {
-	root    string
-	workDir string
-	tmpDir  string
-	timeout time.Duration
-	maxJobs int
-	cache   *cache.Cache
-	client  *http.Client
-	log     *slog.Logger
-
-	byTag map[string]*Renderer
-	byExt map[string]*Renderer
-	group singleflight.Group
-	self  string
-}
-
-@ The constructor fills in the defaults, builds the processor, and makes sure
-the directory where the engines will work exists.
-@<Functions@>=
-func New(opts Options) (*Processor, error) {
-	root, err := filepath.Abs(opts.Root)
-	if err != nil {
-		return nil, err
-	}
-	@<Fill in the defaults of |opts|@>
-	@<Create the processor |p|@>
-	if err := os.MkdirAll(p.tmpDir, 0o755); err != nil {
-		return nil, err
-	}
-	if opts.Confine {
-		@<Check that the engines can be confined, and set |p.self|@>
-	}
-	@<Register the renderers of |opts| with |p|@>
-	return p, nil
-}
-
-@ The images go to \.{images/}. An engine run gets thirty seconds, which is
-generous for any figure a person draws by hand; there may be as many runs at
-once as there are processors to run them; and a remote source gets fifteen
-seconds to arrive.
-@<Fill in the defaults of |opts|@>=
-if opts.WorkDir == "" {
-	opts.WorkDir = "images"
-}
-if opts.Timeout <= 0 {
-	opts.Timeout = 30 * time.Second
-}
-if opts.MaxJobs <= 0 {
-	opts.MaxJobs = runtime.GOMAXPROCS(0)
-}
-if opts.Cache == nil {
-	opts.Cache = cache.New(0)
-}
-if opts.Client == nil {
-	opts.Client = &http.Client{Timeout: 15 * time.Second}
-}
-if opts.Renderers == nil {
-	opts.Renderers = []*Renderer{MetaPost, Graphviz, TikZ}
-}
-if opts.Logger == nil {
-	opts.Logger = slog.Default()
-}
-
-@ Engine jobs run in scratch directories under \.{images/.tmp}. Putting them
-under the work directory, rather than in the system's temporary directory,
-guarantees that the finished SVG lies on the same file system as its final
-home, so moving it there is a rename and never a copy.
-@<Create the processor |p|@>=
-p := &Processor{
-	root:    root,
-	workDir: opts.WorkDir,
-	tmpDir:  filepath.Join(root, filepath.FromSlash(opts.WorkDir), ".tmp"),
-	timeout: opts.Timeout,
-	maxJobs: opts.MaxJobs,
-	cache:   opts.Cache,
-	client:  opts.Client,
-	log:     opts.Logger,
-	byTag:   make(map[string]*Renderer),
-	byExt:   make(map[string]*Renderer),
-}
-
-@ An engine that is not installed still renders---as a red error on the page.
-It is kinder to say so once at startup than to let the first author find out.
-I look for every program the default command runs, since \TikZ/ is as
-useless without \.{dvisvgm} as without \.{latex}.
-@<Register the renderers of |opts| with |p|@>=
-for _, r := range opts.Renderers {
-	p.byTag[r.Tag] = r
-	p.byExt[r.Ext] = r
-	for _, argv := range r.Command(r.Cmd, "probe") {
-		if _, err := exec.LookPath(argv[0]); err != nil {
-			p.log.Warn("engine not installed; its elements will render as errors",
-				"tag", r.Tag, "cmd", argv[0])
-		}
-	}
-}
-
-@ The parser in package |htmldoc| must be told which elements hold graphics
-source, so that it can shield their bodies. Those are exactly the tags of the
-registered renderers.
-@<Functions@>=
-func (p *Processor) RawTags() []string {
-	tags := make([]string, 0, len(p.byTag))
-	for tag := range p.byTag {
-		tags = append(tags, tag)
-	}
-	return tags
-}
-
-@ What varies from one page to the next is gathered in a |Request|. The flag
-|NoCache| has everything drawn afresh; the server sets it when the page is
-asked for with \.{?debug}. |BaseURI| is the URI of the page being rendered; a
-relative \.{src} attribute resolves against its directory.
-@<The processor@>=
-type Request struct {
-	BaseURI  string
-	NoCache  bool
-	Updaters Updaters
-}
-
-@* Processing a document.
-Here is the method the server calls, once per page. It finds every node that a
-renderer claims, starts a goroutine for each, and waits for all of them.
-
-A node that fails to render is replaced by its error message rather than
-failing the whole page; a page with one broken figure out of thirty is still
-worth reading. So the goroutines report only one kind of error to the group:
-cancellation, when the client has gone away and there is no page to finish.
-The |errgroup| then cancels the rest.
-@<Functions@>=
-func (p *Processor) Process(ctx context.Context, doc *htmldoc.Node, req Request) error {
-	@<Collect the |jobs| in |doc|@>
-	if len(jobs) == 0 {
-		return nil
-	}
-	@<Let |base| be the directory of the page@>
-	g, ctx := errgroup.WithContext(ctx)
-	g.SetLimit(p.maxJobs)
-	for _, j := range jobs {
-		g.Go(func() error {
-			@<Render the node of |j| and rewrite it@>
-			return nil
-		})
-	}
-	return g.Wait()
-}
-
-@ A |job| pairs a node with the renderer that claimed it.
-@<The processor@>=
-type job struct {
-	r    *Renderer
-	node *htmldoc.Node
-}
-
-@ A renderer claims its custom elements by tag name, and every \.{<img>} whose
-\.{src} ends in its extension. The list is collected in full before any job
-starts, so the goroutines can rewrite their nodes without upsetting the
-search.
-@<Collect the |jobs| in |doc|@>=
-var jobs []job
-for tag, r := range p.byTag {
-	for _, n := range htmldoc.Elements(doc, tag) {
-		jobs = append(jobs, job{r: r, node: n})
-	}
-}
-for _, n := range htmldoc.Elements(doc, "img") {
-	if src, ok := htmldoc.Attr(n, "src"); ok {
-		if r, ok := p.byExt[strings.TrimPrefix(path.Ext(src), ".")]; ok {
-			jobs = append(jobs, job{r: r, node: n})
-		}
-	}
-}
-
-@ A relative \.{src} resolves against the directory of the page, as a browser
-would resolve it. I keep that directory with its trailing slash, so that
-resolving is plain concatenation.
-@<Let |base| be the directory of the page@>=
-base := path.Dir(req.BaseURI)
-if base != "/" {
-	base += "/"
-}
-
-@* Rendering one node.
-Each goroutine walks its node through four steps: decide whether the cache may
-be used, get the graphics source, choose the command, and make sure the SVG
-exists. Any step may fail. Rather than return from the middle, each step sets
-|err| and the later ones stand aside, so that the outcome is decided in one
-place at the end: the error shown on the page, or the image.
+@ A node of the document and the renderer that claims it make a |job|, and here
+is how a job is done, from the element to the \.{<img>}. I show it in its final
+form, so there is more in it than the circle needs. Deciding about the cache
+belongs to the first repair; choosing the command, to the part on more
+engines; and all that concerns |err|, to the third repair.
 
 The three strings are declared up front because the steps share them: the
 source in |content|, the command in |cmd|, and the URI of the image in |uri|.
+Our circle has an \.{mpost} in |cmd|, since it did not ask for anything else.
 @<Render the node of |j| and rewrite it@>=
 r, node := j.r, j.node
 var content, cmd, uri string
@@ -523,137 +201,123 @@ if err != nil {
 	@<Rewrite |node| with the updater for its tag@>
 }
 
-@ Two things switch the cache off: the request as a whole, through
-\.{?debug}, and the element itself, through \.{cache="no"}. Like every
-attribute the pipeline consumes, \.{cache} is removed from the node, so it
-does not leak into the page.
-@<Decide whether |node| may use the cache@>=
-useCache := !req.NoCache
-if htmldoc.AttrOr(node, "cache", "") == "no" {
-	useCache = false
+@ @<Types and constants@>=
+type job struct {
+	r    *Renderer
+	node *htmldoc.Node
 }
-htmldoc.RemoveAttr(node, "cache")
 
-@ The source is the body of the element, unless the element has a \.{src}
-attribute, in which case it is the file that attribute names. That file may
-be local, under the document root, or remote.
+@ The source is the body of the element, every byte of it, thanks to package
+|htmldoc|. But an element may also have a \.{src} attribute, and then the
+source is in a file; that too has a part of its own, further on.
 @<Get the graphics source of |node| into |content|@>=
 if src, ok := htmldoc.Attr(node, "src"); !ok {
 	content = htmldoc.TextContent(node)
 } else {
 	htmldoc.RemoveAttr(node, "src")
-	if strings.HasPrefix(src, "http://") || strings.HasPrefix(src, "https://") {
-		@<Fetch the remote source |src| into |content|@>
-	} else {
-		@<Read the local source |src| into |content|@>
-	}
+	@<Read the source named |src| into |content|@>
 }
 
-@ A local source is named by a URI, as anything in a page is. One could get it
-by asking our own server for it over HTTP, and would then be sure never to see
-more than the server gives away. Reading the file system directly is much
-cheaper, but the confinement must now be done by hand, and that is the
-business of |resolve|.
-@<Read the local source |src| into |content|@>=
-var name string
-if name, err = p.resolve(src, base); err == nil {
-	var b []byte
-	if b, err = os.ReadFile(name); err == nil {
-		content = string(b)
-	} else {
-		err = fmt.Errorf("read %s: %w", src, err)
-	}
+@ Now we run the engine. We have the source, dressed by |Wrap|, in |text|, and
+a name for the picture in |fname|; the first repair will tell where that name
+comes from. The engine runs in a directory |dir|. We write the text into it,
+run the commands there, and carry the SVG out.
+
+For the circle alone, |dir| could be any directory. Why it is a new one each
+time is a matter for the second repair, and the deadline for the third.
+
+This code is the body of a function, which returns the error, if any.
+@<Run |r| on |text| and keep the SVG@>=
+@<Give the run a deadline@>
+@<Make a scratch directory |dir|@>
+if err := os.WriteFile(filepath.Join(dir, fname+"."+r.Ext), []byte(text), 0o644); err != nil {
+	return nil, err
+}
+@<Set |env|, the engine's environment@>
+for _, argv := range r.Command(cmd, fname) {
+	@<Run |argv| in |dir|@>
+}
+@<Move the SVG out of |dir|@>
+
+@ An engine must never wait on a terminal, so its standard input is empty; and
+its output and error streams go to one buffer, since they are interleaved in
+the log a human will want to read. The program is |argv[0]|, unless the
+engines are confined, and then the fourth repair will have its way with |name|
+and |args|.
+@<Run |argv| in |dir|@>=
+name, args := argv[0], argv[1:]
+@<Let |name| and |args| run |argv| confined, if possible@>
+c := exec.CommandContext(ctx, name, args...)
+c.Env = env
+c.Dir = dir
+c.Stdin = nil
+var out bytes.Buffer
+c.Stdout, c.Stderr = &out, &out
+if err := c.Run(); err != nil {
+	@<Return an error that tells why |argv| failed@>
 }
 
-@ |path.Clean| removes every \.{..} that it can, and a rooted path has nothing
-above its root, so cleaning \.{/../secret} yields \.{/secret}. A URI that
-starts with a slash therefore cannot escape. A relative one is rooted by
-|base|, which comes from the page's own URI and starts with a slash as well.
-Still, I check the result instead of trusting that argument: a test calls
-|resolve| with an empty |base| precisely to see the check refuse.
+@ The engine starts with the environment of the server. Two of the repairs
+will add to it.
+@<Set |env|, the engine's environment@>=
+env := os.Environ()
+
+@ If all went well, there is now an SVG in |dir|. For the circle it has a few
+lines of preliminaries and a single path, made of eight curves. An
+engine that exits happily without producing the SVG has failed too.
+
+The file goes to its final place by being renamed. That is not only quick. It
+also happens all at once, so no reader ever sees half an SVG.
+@<Move the SVG out of |dir|@>=
+svg := filepath.Join(dir, fname+".svg")
+if _, err := os.Stat(svg); err != nil {
+	return nil, fmt.Errorf("%s produced no %s.svg", cmd, fname)
+}
+return nil, os.Rename(svg, p.svgPath(fname))
+
+@ What remains is to show it. The node becomes an \.{<img>}, keeps whatever
+attributes the author gave it, and gets a width of 300 pixels unless the
+author gave one. Ours said \.{width="200"}, so the page that the reader gets
+has in place of our five lines
+$$\hbox{\.{<img width="200" src="/images/mpost-22456853...5bdbc.svg"/>}}$$
+and there is the circle. (Some pages want their figures rewritten in other
+ways, which is why this is a function, and why it has more parameters than it
+uses. See the part on updaters.)
 @<Functions@>=
-func (p *Processor) resolve(uri, base string) (string, error) {
-	if !strings.HasPrefix(uri, "/") {
-		uri = base + uri
-	}
-	name := filepath.Join(p.root, filepath.FromSlash(path.Clean(uri)))
-	if name != p.root && !strings.HasPrefix(name, p.root+string(os.PathSeparator)) {
-		return "", fmt.Errorf("path %q escapes the document root", uri)
-	}
-	return name, nil
-}
-
-@ A remote source is cached under its URL, in the LRU of package |cache|.
-Without that cache a page showing a figure from another site would fetch it
-on every view, even though the SVG itself is long since on disk: the name of
-the SVG depends on the source, so the source is needed even to find out that
-nothing needs to be done.
-@<Fetch the remote source |src| into |content|@>=
-key := "src:" + src
-hit := false
-if useCache {
-	content, hit = p.cache.Get(key)
-}
-if !hit {
-	@<Download |src| into |content|@>
-	if err == nil {
-		p.cache.Set(key, content)
+func DefaultUpdateNode(doc, node *htmldoc.Node, uri, content string) {
+	htmldoc.Rename(node, "img")
+	htmldoc.SetAttr(node, "src", uri)
+	if !htmldoc.HasAttr(node, "width") {
+		htmldoc.SetAttr(node, "width", "300")
 	}
 }
 
-@ The download uses the goroutine's context, so a client who goes away stops
-it. Anything but \.{200 OK} is an error, and a source larger than four
-megabytes is cut short; nobody writes a \MP/ figure that long, and the
-limit keeps a hostile URL from filling memory.
+@* First repair: drawing it only once.
+The circle will look the same tomorrow. So we keep the SVG, and the next time
+somebody wants the circle, we look for it before we think of running \MP/.
+The question is under what name to look.
 
-@<Download |src| into |content|@>=
-var hreq *http.Request
-var res *http.Response
-hreq, err = http.NewRequestWithContext(ctx, http.MethodGet, src, nil)
-if err == nil {
-	res, err = p.client.Do(hreq)
-}
-if err == nil {
-	if res.StatusCode != http.StatusOK {
-		err = fmt.Errorf("fetch %s: %s", src, res.Status)
-	} else if b, rerr := io.ReadAll(io.LimitReader(res.Body, 4<<20)); rerr != nil {
-		err = fmt.Errorf("fetch %s: %w", src, rerr)
-	} else {
-		content = string(b)
-	}
-	res.Body.Close()
-}
-
-@ The command comes from the \.{cmd} attribute, if any, and must be the
-renderer's default or on its list.
-@<Choose the command |cmd|, if |r| allows it@>=
-cmd = htmldoc.AttrOr(node, "cmd", r.Cmd)
-htmldoc.RemoveAttr(node, "cmd")
-if cmd != r.Cmd && !slices.Contains(r.Commands, cmd) {
-	err = fmt.Errorf("%s: command %q is not allowed", r.Tag, cmd)
-}
-
-@* Running an engine.
-The SVG is named after the command and a checksum of the text that the engine
-reads; the command is there because \.{dot} and \.{neato} make different
-pictures of the same graph. With such names the rendered file is its own
-cache. If it exists, we are done. An edited source gets a new name, so its old
-picture is never mistaken for it. I might have kept a table in memory of what
-has been rendered, but a table goes stale when somebody empties \.{images/}
-and is lost at a restart, and the file system suffers from neither.
+The name is computed from everything that the picture depends on: the command,
+because \.{dot} and \.{neato} make different pictures of the same graph, and a
+checksum of the text that the engine reads. Then there is nothing to remember.
+If a file by that name exists, it is the right picture. If the author edits
+the source, the name is a new one, and the old picture cannot be mistaken for
+it. I might have kept a table in memory of what has been drawn, but a table
+goes stale when somebody empties the directory and is lost at a restart, and
+the file system suffers from neither.
 
 One thing the name does not know about is a change in another file that the
-source \.{input}s. After such a change \.{?debug} or an empty \.{images/}
-brings the picture up to date.
+source \.{input}s. After such a change the author must ask for a new picture,
+in one of the ways described below.
 
 @ Everything now hangs on two different texts never getting the same name.
 Until December 2026 the checksum was a CRC-32, which is quick and makes short
 names. Accidents were unlikely: among $n$ different sources the chance that
 some two share a CRC is about $n^2/2^{33}$, or one in 8600 for a thousand
 figures. But a CRC is no obstacle to malice. Anybody can write a source with a
-given CRC, and the preview, which always draws afresh, would then put that
-picture in the place of somebody else's, on a page the poster has no business
-with.
+given CRC, and the preview page, which draws whatever is posted to it, would
+then put that picture in the place of somebody else's, on a page the poster
+has no business with.
 
 So the checksum is now SHA-256, for which nobody knows how to construct two
 texts with the same value. It takes longer to compute, but next to the running
@@ -663,7 +327,8 @@ that do not.
 
 The CRC was also taken of the author's source alone, before |Wrap| dressed it,
 so that a change to |Wrap| left all the old pictures in place. Now the source
-is dressed first.
+is dressed first. For the circle, the nine lines shown above give
+$$\hbox{\.{mpost-224568535757339943948ed7fa0088d24f381df43bd74e509abcc02a1a05bdbc}}$$
 @<Dress |content| as |text|, and compute its name |fname|@>=
 text := content
 if r.Wrap != nil {
@@ -672,120 +337,177 @@ if r.Wrap != nil {
 sum := sha256.Sum256([]byte(text))
 fname := cmd + "-" + hex.EncodeToString(sum[:])
 
-@ Now for the subtle point that I promised. Two requests for the same source
-at the same moment, which is what happens when a popular page is fresh, would
-both find no file and both run the engine. The |singleflight.Group| collapses
-them: the second caller waits for the first one's run and shares its outcome.
-
-That still leaves a gap. A caller may look for the file just before another's
-run finishes, find nothing, and reach the group just after; by then there is
-no run to join, and it would start one of its own. So inside the group the
-cache is checked a second time.
-@<Make sure the SVG for |content| exists, and set |uri|@>=
-@<Dress |content| as |text|, and compute its name |fname|@>
-uri = path.Join("/", p.workDir, fname+".svg")
-if !useCache || !p.rendered(fname) {
-	_, err, _ = p.group.Do(fname, func() (any, error) {
-		if useCache && p.rendered(fname) {
-			return nil, nil
-		}
-		@<Run |r| on |text| in a scratch directory and keep the SVG@>
-	})
+@ The pictures live in a directory under the document root, where the static
+file server finds them like any other file. The processor must know both
+places: |root|, as an absolute path, and the |WorkDir| of its options, which
+is relative to it and is \.{images} unless somebody says otherwise.
+@<Types and constants@>=
+type Options struct {
+	@<Fields of |Options|@>
 }
+
+type Processor struct {
+	opts Options
+	root string
+	@<Other fields of |Processor|@>
+}
+
+@ @<Fields of |Options|@>=
+Root    string
+WorkDir string
 
 @ Two little functions name the file and ask whether it exists. Asking |Stat|
 is enough, because an SVG appears under its final name only when it is
 complete.
 @<Functions@>=
+func (p *Processor) svgPath(fname string) string {
+	return filepath.Join(p.root, filepath.FromSlash(p.opts.WorkDir), fname+".svg")
+}
+
 func (p *Processor) rendered(fname string) bool {
 	_, err := os.Stat(p.svgPath(fname))
 	return err == nil
 }
 
-func (p *Processor) svgPath(fname string) string {
-	return filepath.Join(p.root, filepath.FromSlash(p.workDir), fname+".svg")
+@ With that, the first repair is one |if|. On the benchmark page it makes the
+difference between seconds and thousandths of a second.
+@<Make sure the SVG for |content| exists, and set |uri|@>=
+@<Dress |content| as |text|, and compute its name |fname|@>
+uri = path.Join("/", p.opts.WorkDir, fname+".svg")
+if !useCache || !p.rendered(fname) {
+	@<Draw |text|, unless somebody else is drawing it already@>
 }
 
-@ The simple thing would be to run every engine in \.{images/} itself and to
-sweep up its log and auxiliary files afterwards. But \MP/'s helper
-\.{makempx}, which typesets the \.{btex} labels, writes temporary files with
-fixed names, so two parallel runs in one directory would trample each other.
-Each run therefore gets a scratch directory of its own, removed when the run
-is over, and only the finished SVG leaves it. The run also gets its own
-deadline.
+@ When is |useCache| false? When somebody wants the picture drawn afresh, say
+because of a change in an \.{input} file. There are two ways to ask for it.
+The author can give the element an attribute \.{cache="no"}; and anybody can
+add \.{?debug} to the address of the page, whereupon the server sets |NoCache|
+for the page as a whole.
 
-This code runs inside the closure given to |group.Do|, so its |return|
-statements return from that closure, with the error the group hands on.
-@<Run |r| on |text| in a scratch directory and keep the SVG@>=
-ctx, cancel := context.WithTimeout(ctx, p.timeout)
-defer cancel()
+Like every attribute that is meant for us, \.{cache} is removed from the node,
+so that it does not leak into the page.
+@<Decide whether |node| may use the cache@>=
+useCache := !req.NoCache
+if htmldoc.AttrOr(node, "cache", "") == "no" {
+	useCache = false
+}
+htmldoc.RemoveAttr(node, "cache")
+
+@ So there is something that varies from page to page, and the server passes
+it along in a |Request|. We shall find a little more to put into it.
+@<Types and constants@>=
+type Request struct {
+	NoCache bool
+	@<Other fields of |Request|@>
+}
+
+@* Second repair: drawing in parallel.
+The first reader of a page still has to wait for its engines. But nothing
+forces the figures of a page to wait for each other as well, so here is the method that the server calls, once per page. It
+finds every node that a renderer claims, starts a goroutine for each, and
+waits for all of them.
+
+An |errgroup| does the counting. It also sees to it that no more than
+|MaxJobs| goroutines run at once, and by default that is the number of
+processors; with more, the engines would only get in each other's way.
+@<Functions@>=
+func (p *Processor) Process(ctx context.Context, doc *htmldoc.Node, req Request) error {
+	@<Collect the |jobs| in |doc|@>
+	if len(jobs) == 0 {
+		return nil
+	}
+	@<Let |base| be the directory of the page@>
+	g, ctx := errgroup.WithContext(ctx)
+	g.SetLimit(p.opts.MaxJobs)
+	for _, j := range jobs {
+		g.Go(func() error {
+			@<Render the node of |j| and rewrite it@>
+			return nil
+		})
+	}
+	return g.Wait()
+}
+
+@ @<Fields of |Options|@>=
+MaxJobs int
+
+@ A renderer claims its custom elements by tag name, and every \.{<img>} whose
+\.{src} ends in its extension, as in \.{<img src="tree.mp">}. So the processor
+keeps its renderers twice, by tag and by extension.
+
+The list is collected in full before any job starts, so the goroutines can
+rewrite their nodes without upsetting the search. After that each of them
+touches nothing in the document but its own node and what is below it, so they
+need no lock to protect the tree.
+@<Collect the |jobs| in |doc|@>=
+var jobs []job
+for tag, r := range p.byTag {
+	for _, n := range htmldoc.Elements(doc, tag) {
+		jobs = append(jobs, job{r: r, node: n})
+	}
+}
+for _, n := range htmldoc.Elements(doc, "img") {
+	if src, ok := htmldoc.Attr(n, "src"); ok {
+		if r, ok := p.byExt[strings.TrimPrefix(path.Ext(src), ".")]; ok {
+			jobs = append(jobs, job{r: r, node: n})
+		}
+	}
+}
+
+@ @<Other fields of |Processor|@>=
+byTag map[string]*Renderer
+byExt map[string]*Renderer
+
+@ Was that all? With goroutines it never is. Three things that were harmless
+while we drew one figure at a time are so no longer, and I take the easiest
+first.
+
+While a figure is being drawn, there is a good deal to remember about it: the
+command to run, the source, whether the cache may be used. The natural place
+for all that is a field of the object that describes the engine, and it is now
+the wrong place, because thirty goroutines share that object. One would set
+the command to \.{neato}, another to \.{dot}, and then the first would run
+\.{dot}; not often, and never while anybody is watching. So in this package a
+|Renderer| never changes, and whatever varies from one node to the next is a
+local variable of the goroutine that renders it. That is why the steps in the
+part on the circle pass their results along in |content|, |cmd| and |uri|. The
+|Processor| does not change either, once it has been made, except inside
+helpers that have locks of their own; a single one serves the whole server.
+
+@ The second thing is the directory in which the engine runs. The simple thing
+would be to run every engine in \.{images} itself and to sweep up its log and
+auxiliary files afterwards. But \MP/'s helper \.{makempx}, which typesets the
+\.{btex} labels, writes temporary files with fixed names, so two runs at once
+in one directory would trample each other. Each run therefore gets a scratch
+directory of its own, removed when the run is over, and only the finished SVG
+leaves it.
+
+The scratch directories are made in |tmpDir|, which is \.{images/.tmp}. The
+system has a place for temporary files, but it may be on another file system,
+and then moving the SVG out would mean copying it, and would no longer happen
+all at once.
+@<Make a scratch directory |dir|@>=
 dir, err := os.MkdirTemp(p.tmpDir, "job-")
 if err != nil {
 	return nil, err
 }
 defer os.RemoveAll(dir)
-if err := os.WriteFile(filepath.Join(dir, fname+"."+r.Ext), []byte(text), 0o644); err != nil {
-	return nil, err
-}
-@<Set |env|, the engines' environment@>
-for _, argv := range r.Command(cmd, fname) {
-	@<Run |argv| in |dir|@>
-}
-@<Move the SVG out of |dir|@>
 
-@ The environment matters to \TeX-based engines. \.{TEXMFOUTPUT} and
-\.{openout\_any=p} confine what they may write. The search paths deserve a
-word of their own. A source may \.{input} a sibling: \.{benchmark.html}'s
-\.{bird.mp} inputs \.{mp-tool.mp}. An engine running in the directory of the
-sources would find the sibling by itself; that is the price of isolation, and
-we pay it with a search path that includes the document root. \.{TEXINPUTS} is there for
-\MP/'s sake as well, because \.{btex} labels are typeset by \.{makempx},
+@ @<Other fields of |Processor|@>=
+tmpDir string
+
+@ Isolation has a price. A source may \.{input} a sibling, as \.{bird.mp} on
+the benchmark page inputs \.{mp-tool.mp}, and an engine running in the
+directory of the sources would find it by itself. In a scratch directory it
+needs a search path that includes the document root. \.{TEXINPUTS} is there
+for \MP/'s sake as well, because \.{btex} labels are typeset by \.{makempx},
 which runs plain \TeX\ and searches along it.
+@<Set |env|, the engine's environment@>=
+env = append(env, "MPINPUTS="+p.inputs(dir), "TEXINPUTS="+p.inputs(dir))
 
-When the engines run confined, the environment gets one more variable, and
-the next part explains why.
-@<Set |env|, the engines' environment@>=
-env := append(os.Environ(),
-	"TEXMFOUTPUT="+dir,
-	"openout_any=p",
-	"MPINPUTS="+p.inputs(dir),
-	"TEXINPUTS="+p.inputs(dir),
-)
-if p.self != "" {
-	env = append(env, confineEnv+"="+p.root)
-}
-
-@ The programs of a renderer run in turn, in the same directory and the same
-environment, under the one deadline. An engine must never wait on a terminal,
-so its standard input is empty; and its output and error streams go to one
-buffer, since they are interleaved in the log a human will want to read.
-
-When the engines run confined, the program is this very one, given the
-engine's argument vector. Each program of \TikZ/ is confined on its own,
-\.{dvisvgm} as well as \LaTeX.
-@<Run |argv| in |dir|@>=
-name, args := argv[0], argv[1:]
-if p.self != "" {
-	name, args = p.self, argv
-}
-c := exec.CommandContext(ctx, name, args...)
-c.Env = env
-c.Dir = dir
-c.Stdin = nil
-var out bytes.Buffer
-c.Stdout, c.Stderr = &out, &out
-if err := c.Run(); err != nil {
-	if ctx.Err() != nil {
-		return nil, fmt.Errorf("%s: %w", argv[0], ctx.Err())
-	}
-	diag := out.String()
-	@<Trim |diag| to the part worth showing@>
-	return nil, fmt.Errorf("%s: %w\n%s", argv[0], err, diag)
-}
-
-@ The search path in kpathsea's notation: the job's own directory first, then
-the document root and everything below it (a doubled separator asks kpathsea
-to search recursively), then, by an empty element, whatever the installation
+@ The path is in kpathsea's notation: the job's own directory first, then the
+document root and everything below it (a doubled separator asks kpathsea to
+search recursively), then, by an empty element, whatever the installation
 provides.
 @<Functions@>=
 func (p *Processor) inputs(dir string) string {
@@ -794,10 +516,95 @@ func (p *Processor) inputs(dir string) string {
 	return strings.Join([]string{dir, sub, ""}, sep)
 }
 
-@ The diagnostic will be shown on the page, so it should be short. \MP/ and
-\TeX\ report the actual error at the end of a long log, so I keep the last
-thirty lines. Some engines say nothing on their output streams and write
-everything to a log file, which is then the better source.
+@ The third thing is the most interesting, because here the first two repairs
+get in each other's way. Suppose a new page is announced, and eight people
+open it in the same second. Each of the eight looks for the circle, finds
+nothing, and runs \MP/. No harm is done to the picture, for the runs are
+isolated, and eight times the same file is moved to the same place. But we
+promised to draw it only once.
+
+The |singleflight.Group| keeps the promise. Of several callers with the same
+name |fname| it lets the first one run the function, makes the others wait,
+and gives all of them the same result.
+
+That still leaves a gap. A caller may look for the file just before another's
+run finishes, find nothing, and reach the group just after; by then there is
+no run to join, and it would start one of its own. So inside the group we look
+for the file a second time.
+
+@ There is another trap here, and I fell into it. The run belongs to the first
+caller, so if that reader loses patience and closes the page, the engine is
+stopped, and until December 2026 the other seven saw an error where the circle
+should be, though they had done nothing but wait.
+
+One cure would be to let a run go on, whoever leaves. But then an engine might
+labor on for nobody at all, and the fourth repair will give us reasons not to
+make that easy. So the others try again instead. If the run was cancelled, but
+our own reader is still there, then it was somebody else who left, and we go
+back to the group, where one of those who remain becomes the first caller and
+draws the circle from the beginning. The loop ends, because every further
+round needs another reader to leave.
+@<Draw |text|, unless somebody else is drawing it already@>=
+for {
+	_, err, _ = p.group.Do(fname, func() (any, error) {
+		if useCache && p.rendered(fname) {
+			return nil, nil
+		}
+		@<Run |r| on |text| and keep the SVG@>
+	})
+	if !errors.Is(err, context.Canceled) || ctx.Err() != nil {
+		break
+	}
+}
+
+@ @<Other fields of |Processor|@>=
+group singleflight.Group
+
+@* Third repair: when a figure fails.
+Authors make mistakes. Here is one, in the second line of our source:
+$$\hbox{\.{drow fullcircle scaled 2cm;}}$$
+The simple program would give up on the page, and one broken figure out of
+thirty would hide the other twenty-nine. A page is worth reading without it;
+and the author, who is probably the only reader so far, should be told what is
+wrong in the place where it is wrong. So a node that fails becomes a red
+\.{<pre>} with the message in it.
+
+That is why the steps of a job do not return when they fail, but set |err|,
+whereupon the later ones stand aside: however a job ends, the node gets
+rewritten.
+
+Only one thing is a reason to abandon the whole page, and that is a reader who
+has gone away. The context |ctx| of the request is then cancelled; the
+goroutine returns the error to the |errgroup|, which stops the others.
+@<Show |err| in red where the image would have been@>=
+if ctx.Err() != nil {
+	return ctx.Err()
+}
+p.opts.Logger.Error("render failed", "tag", r.Tag, "uri", req.BaseURI, "err", err)
+htmldoc.Rename(node, "pre")
+htmldoc.SetTextContent(node, err.Error())
+htmldoc.SetAttr(node, "style", "color:red")
+htmldoc.RemoveAttr(node, "width")
+
+@ The message must help. Among much else \MP/ writes
+$$\vbox{\halign{\.{#}\hfil\cr
+! Not implemented: (unknown numeric)scaled(known numeric).\cr
+\quad...\cr
+l.6\quad drow fullcircle scaled 2cm;\cr}}$$
+which shows that it took \.{drow} for a variable. (It counts the three lines
+of our preamble, so authors have to subtract.) The error therefore says which
+program failed, and how, and then lets the program speak for itself.
+@<Return an error that tells why |argv| failed@>=
+if ctx.Err() != nil {
+	return nil, fmt.Errorf("%s: %w", argv[0], ctx.Err())
+}
+diag := out.String()
+@<Trim |diag| to the part worth showing@>
+return nil, fmt.Errorf("%s: %w\n%s", argv[0], err, diag)
+
+@ A log can be long, and \MP/ and \TeX\ report the actual error near its
+end, so I keep the last thirty lines. Some engines say nothing on their output
+streams and write everything to a log file, which is then the better source.
 @<Trim |diag| to the part worth showing@>=
 if strings.TrimSpace(diag) == "" {
 	if b, err := os.ReadFile(filepath.Join(dir, fname+".log")); err == nil {
@@ -810,42 +617,71 @@ if len(lines) > 30 {
 }
 diag = strings.Join(lines, "\n")
 
-@ An engine that exits happily without producing the SVG is an error too.
-Otherwise the file moves to its final place, atomically, so no reader ever sees half an SVG.
-@<Move the SVG out of |dir|@>=
-svg := filepath.Join(dir, fname+".svg")
-if _, err := os.Stat(svg); err != nil {
-	return nil, fmt.Errorf("%s produced no %s.svg", cmd, fname)
-}
-return nil, os.Rename(svg, p.svgPath(fname))
+@ There is a worse mistake than a misspelled word. The source
+$$\hbox{\.{beginfig(1) forever: endfor endfig;}}$$
+is correct \MP/, and it never ends. Nor would the page, and the engine would
+keep a processor busy until somebody noticed. So each run has a deadline,
+after which it is killed, and the reader sees ``mpost: context deadline
+exceeded.'' The default is thirty seconds, which is generous for any figure a
+person draws by hand.
 
-@* Confining the engines.
-\TeX\ and \MP/ read files, and the source they are given decides which.
-That is harmless on a page the site's author wrote, but the preview runs code
-posted by anyone, and on 25 November 2026 I found that it could read any file
-the server can. A posted
+The deadline is derived from the context of the page, so the engine also stops
+when the reader hangs up.
+@<Give the run a deadline@>=
+ctx, cancel := context.WithTimeout(ctx, p.opts.Timeout)
+defer cancel()
+
+@ @<Fields of |Options|@>=
+Timeout time.Duration
+Logger  *slog.Logger
+
+@ The last kind of failure is nobody's mistake on the page: the engine may not
+be installed. That too would show as a red error, but it is kinder to say so
+once, when the server starts, than to let the first author find out. I look
+for every program that the default command of a renderer runs, not only the
+first. This happens while the renderers are entered into the two maps.
+@<Register the renderers of |opts| with |p|@>=
+for _, r := range opts.Renderers {
+	p.byTag[r.Tag] = r
+	p.byExt[r.Ext] = r
+	for _, argv := range r.Command(r.Cmd, "probe") {
+		if _, err := exec.LookPath(argv[0]); err != nil {
+			opts.Logger.Warn("engine not installed; its elements will render as errors",
+				"tag", r.Tag, "cmd", argv[0])
+		}
+	}
+}
+
+@* Fourth repair: confining the engines.
+So far I have spoken of authors who make mistakes. But the preview page runs
+code posted by anyone, and not everyone means well. \TeX\ and \MP/ read
+files, and the source they are given decides which. On 25 November 2026 I
+found that the preview could be made to read any file the server can. A posted
 $$\hbox{\.{input /etc/passwd;}}$$
 makes \MP/ read the file as source, choke on it, and report the offending
-line in the log that comes back in red. \.{readfrom} reads a file line by line
-into strings, and \.{errmessage} prints them; and \.{/proc/self/environ}
-holds the engine's environment, which is the server's environment, secrets
-and all.
+line in the log, which we have just taken so much trouble to show in red.
+\.{readfrom} reads a file line by line into strings, and \.{errmessage} prints
+them; and \.{/proc/self/environ} holds the engine's environment, which is the
+server's environment, secrets and all.
 
-kpathsea has a knob for this, \.{openin\_any=p}, the reading twin of the
-\.{openout\_any=p} the engines already get. I tried it, and \MP/ ignores
-it: absolute names, \.{..}, \.{readfrom}, everything still read the secret.
-\MP/ does consult \.{openout\_any} before it writes, so writing outside
-the job directory was never open. Reading had to be closed some other way, and
-filtering the source is hopeless in a language with \.{scantokens} and string
-concatenation. The operating system must do it.
+@ Writing is the easier half. kpathsea, the library by which all these
+programs find their files, can be told to let them write only below the
+current directory and \.{TEXMFOUTPUT}, and for us both are the scratch
+directory. So two more variables in the environment settle it.
+@<Set |env|, the engine's environment@>=
+env = append(env, "TEXMFOUTPUT="+dir, "openout_any=p")
+
+@ kpathsea has the same knob for reading, \.{openin\_any=p}. I tried it, and
+\MP/ ignores it: absolute names, \.{..}, \.{readfrom}, everything still read
+the secret. Filtering the source is hopeless in a language with \.{scantokens}
+and string concatenation. The operating system must do it.
 
 On Linux it can, through Landlock: a process may give up rights to the file
 system, irrevocably, for itself and every process it starts. An engine run is
-confined to reading the document root (where its own job directory lies too)
-and the directories that hold the system and \TeX: programs, libraries, fonts,
-the format files. Everything else, \.{/etc/passwd}, \.{/proc}, the mounted
-secrets of a container, is out of reach. Writing is left alone, since
-\.{openout\_any} already does that job.
+confined to reading the document root (where its own scratch directory lies
+too) and the directories that hold the system and \TeX: programs, libraries,
+fonts, the format files. Everything else, \.{/etc/passwd}, \.{/proc}, the
+mounted secrets of a container, is out of reach.
 
 @ A process confines {\it itself}, so the confining has to happen in the
 process that becomes the engine, after |fork| and before |exec|. \GO/ offers no
@@ -854,11 +690,33 @@ executable with the engine's argument vector and the variable |confineEnv|
 in the environment, naming what may be read. That copy calls |RunConfined|
 first thing, sees the variable, confines itself, and replaces itself by the
 engine through |execve|, which keeps the process, its confinement and its
-place under the context's deadline.
-@<The processor@>=
+place under the deadline.
+
+The executable is |p.self|. It is empty if the engines are not confined,
+because the options do not ask for it, or because the system cannot do it.
+@<Types and constants@>=
 const confineEnv = "MPRESTY_CONFINE"
 
-@ |RunConfined| must therefore be the first thing |main| does, and the first
+@ @<Fields of |Options|@>=
+Confine bool
+
+@ @<Other fields of |Processor|@>=
+self string
+
+@ Here is the repair, as seen from the function that runs the engine: one more
+variable, and another program to start. A renderer that runs two programs has
+each of them confined.
+@<Set |env|, the engine's environment@>=
+if p.self != "" {
+	env = append(env, confineEnv+"="+p.root)
+}
+
+@ @<Let |name| and |args| run |argv| confined, if possible@>=
+if p.self != "" {
+	name, args = p.self, argv
+}
+
+@ |RunConfined| must be the first thing |main| does, and the first
 thing a test binary does, for a test may start a confined engine too. In any
 process whose environment lacks the variable it returns at once.
 
@@ -932,7 +790,7 @@ if err == nil {
 if err == nil {
 	p.self = self
 } else {
-	p.log.Warn("engines run unconfined and may read any file the server can", "err", err)
+	p.opts.Logger.Warn("engines run unconfined and may read any file the server can", "err", err)
 }
 
 @ The confinement itself is Linux code, so \.{GTANGLE} writes it to a file of
@@ -1039,24 +897,258 @@ func confine(_ []string) error {
 	return errors.New("confining file reads needs Landlock, which only Linux has")
 }
 
-@* Showing the result.
-If |err| is set, the node becomes a red \.{<pre>} with the message in it, so
-the author sees on the page itself what went wrong and where. Cancellation is
-the exception: then nobody is reading the page, and the goroutine returns the
-error so that the group stops the others.
-@<Show |err| in red where the image would have been@>=
-if ctx.Err() != nil {
-	return ctx.Err()
+@* Sources in files.
+The circle had its source in the page. A longer source is better kept in a
+file, which the page names in a \.{src} attribute, and then the element may
+just as well be an \.{<img>}:
+$$\hbox{\.{<img src="/source/tree.mp" width="200">}}$$
+The file may be one of our own, or it may be on another site.
+@<Read the source named |src| into |content|@>=
+if strings.HasPrefix(src, "http://") || strings.HasPrefix(src, "https://") {
+	@<Fetch the remote source |src| into |content|@>
+} else {
+	@<Read the local source |src| into |content|@>
 }
-p.log.Error("render failed", "tag", r.Tag, "uri", req.BaseURI, "err", err)
-htmldoc.Rename(node, "pre")
-htmldoc.SetTextContent(node, err.Error())
-htmldoc.SetAttr(node, "style", "color:red")
-htmldoc.RemoveAttr(node, "width")
 
-@ Otherwise the source text goes, and the updater chosen for this tag rewrites
-the node: the one registered for the tag, else the request's default, else
-|DefaultUpdateNode|.
+@ A local source is named by a URI, as anything in a page is. One could get it
+by asking our own server for it over HTTP, and would then be sure never to see
+more than the server gives away. Reading the file system directly is much
+cheaper, but the confinement must now be done by hand, and that is the
+business of |resolve|.
+@<Read the local source |src| into |content|@>=
+var name string
+if name, err = p.resolve(src, base); err == nil {
+	var b []byte
+	if b, err = os.ReadFile(name); err == nil {
+		content = string(b)
+	} else {
+		err = fmt.Errorf("read %s: %w", src, err)
+	}
+}
+
+@ |path.Clean| removes every \.{..} that it can, and a rooted path has nothing
+above its root, so cleaning \.{/../secret} yields \.{/secret}. A URI that
+starts with a slash therefore cannot escape. A relative one is rooted by
+|base|, which comes from the page's own URI and starts with a slash as well.
+Still, I check the result instead of trusting that argument: a test calls
+|resolve| with an empty |base| precisely to see the check refuse.
+@<Functions@>=
+func (p *Processor) resolve(uri, base string) (string, error) {
+	if !strings.HasPrefix(uri, "/") {
+		uri = base + uri
+	}
+	name := filepath.Join(p.root, filepath.FromSlash(path.Clean(uri)))
+	if name != p.root && !strings.HasPrefix(name, p.root+string(os.PathSeparator)) {
+		return "", fmt.Errorf("path %q escapes the document root", uri)
+	}
+	return name, nil
+}
+
+@ So what is |base|? A relative \.{src} resolves against the directory of the
+page, as a browser would resolve it; hence the server must tell us, in
+|BaseURI|, what page it is. I keep that directory with its trailing slash, so that
+resolving is plain concatenation.
+@<Let |base| be the directory of the page@>=
+base := path.Dir(req.BaseURI)
+if base != "/" {
+	base += "/"
+}
+
+@ @<Other fields of |Request|@>=
+BaseURI string
+
+@ A remote source is cached under its URL, in the LRU of package |cache|.
+Without that cache a page showing a figure from another site would fetch it
+on every view, even though the SVG itself is long since on disk: the name of
+the SVG depends on the source, so the source is needed even to find out that
+nothing needs to be done.
+@<Fetch the remote source |src| into |content|@>=
+key := "src:" + src
+hit := false
+if useCache {
+	content, hit = p.opts.Cache.Get(key)
+}
+if !hit {
+	@<Download |src| into |content|@>
+	if err == nil {
+		p.opts.Cache.Set(key, content)
+	}
+}
+
+@ The download uses the goroutine's context, so a client who goes away stops
+it. Anything but \.{200 OK} is an error, and a source larger than four
+megabytes is cut short; nobody writes a \MP/ figure that long, and the
+limit keeps a hostile URL from filling memory.
+
+@<Download |src| into |content|@>=
+var hreq *http.Request
+var res *http.Response
+hreq, err = http.NewRequestWithContext(ctx, http.MethodGet, src, nil)
+if err == nil {
+	res, err = p.opts.Client.Do(hreq)
+}
+if err == nil {
+	if res.StatusCode != http.StatusOK {
+		err = fmt.Errorf("fetch %s: %s", src, res.Status)
+	} else if b, rerr := io.ReadAll(io.LimitReader(res.Body, 4<<20)); rerr != nil {
+		err = fmt.Errorf("fetch %s: %w", src, rerr)
+	} else {
+		content = string(b)
+	}
+	res.Body.Close()
+}
+
+@ Both the cache and the client may be supplied from outside. By default they
+are a cache of the default size and a client that waits fifteen seconds for an
+answer.
+@<Fields of |Options|@>=
+Cache  *cache.Cache
+Client *http.Client
+
+@* More engines.
+\MP/ is not the best tool for every picture. Whoever wants the computer
+to put the nodes of a graph in their places is better served by Graphviz,
+and nothing that we have done so far is peculiar to \MP/: a new engine is a
+new |Renderer|. Graphviz is in fact the simpler of the two. It needs no
+|Wrap|, and it is told the name of the output on the command line.
+
+It is also a whole family of engines, which differ in how they place the
+nodes and take the same options. So here is a use for the attribute \.{cmd}:
+an author who writes \.{<graphviz cmd="neato">} gets a different layout.
+@<Engines@>=
+var Graphviz = &Renderer{
+	Tag: "graphviz",
+	Ext: "gv",
+	Cmd: "dot",
+	Commands: []string{
+		"dot", "neato", "fdp", "sfdp", "twopi", "circo", "osage", "patchwork",
+	},
+	Command: func(cmd, fname string) [][]string {
+		return [][]string{{cmd, "-Tsvg", fname + ".gv", "-o", fname + ".svg"}}
+	},
+}
+
+@ An attribute that says which program to run should make us nervous. How would
+the simple program have run it? Very likely by pasting it into a string for the
+shell, and then an attribute like \.{cmd="mpost; rm -rf ."} would be taken at
+its word. Our commands are lists of arguments that run without a shell, so
+whatever is in \.{cmd} can be no more than one word. Still, \.{rm} is one
+word. So the command must be the renderer's default or on its list.
+@<Choose the command |cmd|, if |r| allows it@>=
+cmd = htmldoc.AttrOr(node, "cmd", r.Cmd)
+htmldoc.RemoveAttr(node, "cmd")
+if cmd != r.Cmd && !slices.Contains(r.Commands, cmd) {
+	err = fmt.Errorf("%s: command %q is not allowed", r.Tag, cmd)
+}
+
+@ @<Fields of |Options|@>=
+Renderers []*Renderer
+
+@ The parser in package |htmldoc| must be told which elements hold graphics
+source, so that it can shield their bodies. Those are exactly the tags of the
+registered renderers.
+@<Functions@>=
+func (p *Processor) RawTags() []string {
+	tags := make([]string, 0, len(p.byTag))
+	for tag := range p.byTag {
+		tags = append(tags, tag)
+	}
+	return tags
+}
+
+@* TikZ.
+In December 2026 I added a third engine, Till Tantau's \TikZ/, which is
+what most people who draw in \LaTeX\ draw with these days. It has no SVG
+output of its own, so it takes two runs: \LaTeX\ typesets the picture into a
+DVI file, and Martin Gieseking's \.{dvisvgm} turns that into SVG. The
+option \.{--no-fonts} makes \.{dvisvgm} draw every glyph as a path, for the
+same reason that \MP/ gets \.{prologues:=3}.
+
+The \.{cmd} attribute picks the \TeX\ engine: \.{latex}, which is pdf\TeX\
+writing DVI, or \.{dvilualatex}, its Lua\TeX\ twin, for an author who wants
+Unicode labels or \.{luatexko}. Both write a \.{.dvi} file that
+\.{dvisvgm} reads, and \.{latex} names it after the source file even though
+the source ends in \.{.tikz}.
+
+The option \.{-no-shell-escape} matters as much here as anywhere. \TeX\ Live
+lets \.{\\write18} run a short list of ``safe'' programs by default, and the
+preview runs \TeX\ posted by anybody, so I turn even that off. Files
+need no further precaution; what the fourth repair does for \MP/ it does for
+\TeX\ too.
+And \.{-halt-on-error} stops \LaTeX\ at the first error, which is then at the
+end of its output, where the processor looks for it; carrying on after an
+error would only bury it.
+@<Engines@>=
+var TikZ = &Renderer{
+	Tag:      "tikz",
+	Ext:      "tikz",
+	Cmd:      "latex",
+	Commands: []string{"latex", "dvilualatex"},
+	Wrap:     wrapTikZ,
+	Command: func(cmd, fname string) [][]string {
+		return [][]string{
+			{cmd, "-interaction=nonstopmode", "-halt-on-error", "-no-shell-escape", fname + ".tikz"},
+			{"dvisvgm", "--no-fonts", "-o", fname + ".svg", fname + ".dvi"},
+		}
+	},
+}
+
+@ An author usually writes nothing but a \.{tikzpicture}, and |wrapTikZ|
+makes a document around it. But \.{\\usepackage} is allowed only before
+\.{\\begin\{document\}}, and \.{pgfplots}, for one, is a package. So an
+author who needs one writes the rest of the document, from the
+\.{\\usepackage} lines on, and |wrapTikZ| supplies only the class and \TikZ/.
+I tell the two apart by looking for \.{\\begin\{document\}}. The closing
+\.{\\end\{document\}} I add either way: \LaTeX\ stops reading at the
+author's own, so a second one is never seen.
+
+The class option \.{dvisvgm} reaches \TikZ/, \.{xcolor} and \.{graphicx}
+alike and tells them which driver will read the DVI. Without it they assume
+\.{dvips} and write PostScript, which \.{dvisvgm} can only interpret with
+Ghostscript's help. Lacking it, \.{dvisvgm} quietly drops every line and keeps
+only the text; my first circle came out as an SVG nine points wide holding a
+lonely label. With the option the drawing arrives as SVG to begin with, and
+Ghostscript is not needed at all.
+
+The program \.{dvisvgm} crops the picture to what is drawn, so the page size of
+\.{article} does not matter, but its page number would: it would be drawn, and
+the picture would stretch down to it. Hence \.{\\pagestyle\{empty\}}. The
+class \.{standalone} would do the cropping itself, but it lives in a large
+package of its own on Debian, and nothing needs it.
+@<Functions@>=
+func wrapTikZ(source string) string {
+	const preamble = "\\documentclass[dvisvgm]{article}\n\\usepackage{tikz}\n\\pagestyle{empty}\n"
+	begin := "\\begin{document}\n"
+	if strings.Contains(source, `\begin{document}`) {
+		begin = ""
+	}
+	return preamble + begin + source + "\n\\end{document}\n"
+}
+
+@* Updaters.
+At the end of the part on the circle, I said that some pages want their figures
+rewritten in other ways. \.{exemples.html}, for instance, shows the source above
+each picture. So the rewrite is a function, an |UpdateNodeFunc|, and the server
+chooses it. Its arguments are the document, the element that carried the source,
+the URI of the SVG, and the graphics source itself.
+
+A page may want one rewrite for all its figures, or a different one for each
+kind, and |Updaters| holds both forms at once.
+@<Types and constants@>=
+type UpdateNodeFunc func(doc, node *htmldoc.Node, uri, content string)
+
+type Updaters struct {
+	Default UpdateNodeFunc
+	ByTag   map[string]UpdateNodeFunc
+}
+
+@ @<Other fields of |Request|@>=
+Updaters Updaters
+
+@ The one registered for the tag wins; failing that, the default of the page;
+failing both, |DefaultUpdateNode|, which made an \.{<img>} of our circle. The
+source text is gone from the node by then, so that an updater that wants to
+show it must put it back from |content|.
 @<Rewrite |node| with the updater for its tag@>=
 htmldoc.RemoveChildren(node)
 update := DefaultUpdateNode
@@ -1067,8 +1159,64 @@ if fn := req.Updaters.ByTag[r.Tag]; fn != nil {
 }
 update(doc, node, uri, content)
 
+@* The constructor.
+Now all the fields are on the table, and |New| can fill them in. What is left to
+be done at the start is to make |tmpDir|, where the scratch directories will
+be, which makes \.{images} on the way; to find out whether the engines can be
+confined; and to register the renderers.
+@<Functions@>=
+func New(opts Options) (*Processor, error) {
+	root, err := filepath.Abs(opts.Root)
+	if err != nil {
+		return nil, err
+	}
+	@<Fill in the defaults of |opts|@>
+	p := &Processor{
+		opts:   opts,
+		root:   root,
+		tmpDir: filepath.Join(root, filepath.FromSlash(opts.WorkDir), ".tmp"),
+		byTag:  make(map[string]*Renderer),
+		byExt:  make(map[string]*Renderer),
+	}
+	if err := os.MkdirAll(p.tmpDir, 0o755); err != nil {
+		return nil, err
+	}
+	if opts.Confine {
+		@<Check that the engines can be confined, and set |p.self|@>
+	}
+	@<Register the renderers of |opts| with |p|@>
+	return p, nil
+}
+
+@ The defaults are the ones that I gave along the way, so that |Options| with
+only |Root| filled in is a working configuration. Confinement has to be asked
+for.
+@<Fill in the defaults of |opts|@>=
+if opts.WorkDir == "" {
+	opts.WorkDir = "images"
+}
+if opts.Timeout <= 0 {
+	opts.Timeout = 30 * time.Second
+}
+if opts.MaxJobs <= 0 {
+	opts.MaxJobs = runtime.GOMAXPROCS(0)
+}
+if opts.Cache == nil {
+	opts.Cache = cache.New(0)
+}
+if opts.Client == nil {
+	opts.Client = &http.Client{Timeout: 15 * time.Second}
+}
+if opts.Renderers == nil {
+	opts.Renderers = []*Renderer{MetaPost, Graphviz, TikZ}
+}
+if opts.Logger == nil {
+	opts.Logger = slog.Default()
+}
+
 @* Tests.
-\.{GTANGLE} writes the tests to \.{render\_test.go}. Most of them use a fake
+\.{GTANGLE} writes the tests to \.{render\_test.go}. They come in the order of
+the parts that they test, as far as that goes. Most of them use a fake
 engine that needs no \TeX\ installation: its ``command'' is \.{cp}, which
 copies the source file to the SVG the pipeline expects. So the tests exercise
 the plumbing, not \MP/, and the SVG they find is the very text the engine
@@ -1088,6 +1236,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/sjnam/go-mpresty/internal/htmldoc"
 )
@@ -1214,6 +1363,146 @@ func TestDefaultWidthWhenAuthorGivesNone(t *testing.T) {
 	}
 }
 
+@ An SVG already on disk is reused untouched. I plant a sentinel where the
+image belongs and check that it survives an ordinary request, and that both
+\.{?debug} and \.{cache="no"} replace it.
+@(render_test.go@>=
+func TestCacheReusesRenderedFile(t *testing.T) {
+	root := t.TempDir()
+	p := newProcessor(t, root)
+	svg := filepath.Join(root, "images", nameOf("keep")+".svg")
+	writeFile(t, svg, "SENTINEL")
+	process(t, p, `<fake>keep</fake>`, Request{})
+	if got := readFile(t, svg); got != "SENTINEL" {
+		t.Errorf("cached file was rebuilt: %q", got)
+	}
+	@<Check that |NoCache| and \.{cache="no"} rebuild |svg|@>
+}
+
+@ The sentinel is planted again in between, or the second check would pass on
+the work of the first.
+@<Check that |NoCache| and...@>=
+process(t, p, `<fake>keep</fake>`, Request{NoCache: true})
+if got := readFile(t, svg); got != "P:keep:Q" {
+	t.Errorf("NoCache did not rebuild: %q", got)
+}
+writeFile(t, svg, "SENTINEL")
+process(t, p, `<fake cache="no">keep</fake>`, Request{})
+if got := readFile(t, svg); got != "P:keep:Q" {
+	t.Errorf(`cache="no" did not rebuild: %q`, got)
+}
+
+@ The words \.{plumless} and \.{buckeroo} have the same CRC-32, as it happens.
+When pictures were named by it, drawing the second replaced the picture of the
+first, and this test makes sure that it no longer does.
+@(render_test.go@>=
+func TestSameCRCKeepsTwoPictures(t *testing.T) {
+	root := t.TempDir()
+	p := newProcessor(t, root)
+	process(t, p, `<fake>plumless</fake>`, Request{})
+	process(t, p, `<fake cache="no">buckeroo</fake>`, Request{})
+	for _, s := range []string{"plumless", "buckeroo"} {
+		if got := readFile(t, filepath.Join(root, "images", nameOf(s)+".svg")); got != "P:"+s+":Q" {
+			t.Errorf("picture of %s = %q", s, got)
+		}
+	}
+}
+
+@ A change to |Wrap| must lead to a new picture, even though the author's
+source is the same and the cache is on.
+@(render_test.go@>=
+func TestChangedWrapRedraws(t *testing.T) {
+	p := newProcessor(t, t.TempDir())
+	before := process(t, p, `<fake>x</fake>`, Request{})
+	p.byTag["fake"].Wrap = func(source string) string { return "new:" + source }
+	after := process(t, p, `<fake>x</fake>`, Request{})
+	a, _ := htmldoc.Attr(htmldoc.Elements(before, "img")[0], "src")
+	b, _ := htmldoc.Attr(htmldoc.Elements(after, "img")[0], "src")
+	if a == b {
+		t.Errorf("both pictures are %q", a)
+	}
+}
+
+@ Now for parallel work, where the mistakes are that no single run of a
+program is sure to show. These two tests are meant to be run under
+\.{go test -race}. The first has forty different nodes in one page.
+@(render_test.go@>=
+func TestConcurrentNodes(t *testing.T) {
+	p := newProcessor(t, t.TempDir())
+	var b strings.Builder
+	for i := range 40 {
+		b.WriteString("<fake>n");b.WriteString(strconv.Itoa(i));b.WriteString("</fake>")
+	}
+	doc := process(t, p, b.String(), Request{})
+	if n := len(htmldoc.Elements(doc, "img")); n != 40 {
+		t.Fatalf("got %d img elements, want 40", n)
+	}
+	if n := len(htmldoc.Elements(doc, "pre")); n != 0 {
+		t.Errorf("got %d error nodes, want none", n)
+	}
+}
+
+@ In the second, eight pages race on the same source, and must not fight over
+its one file.
+@(render_test.go@>=
+func TestConcurrentIdenticalSources(t *testing.T) {
+	root := t.TempDir()
+	p := newProcessor(t, root)
+	done := make(chan struct{})
+	for range 8 {
+		go func() {
+			defer func() { done <- struct{}{} }()
+			doc, _ := htmldoc.Parse(strings.NewReader(`<fake>same</fake>`), p.RawTags()...)
+			p.Process(context.Background(), doc, Request{BaseURI: "/p.html"})
+		}()
+	}
+	for range 8 {
+		<-done
+	}
+	svg := filepath.Join(root, "images", nameOf("same")+".svg")
+	if got := readFile(t, svg); got != "P:same:Q" {
+		t.Errorf("svg = %q", got)
+	}
+}
+
+@ The last of these tests is about the impatient reader. The engine is slowed
+down, so that there is time for a first reader to start it, for a second to
+join, and for the first to leave. The second must get the picture all the
+same.
+@(render_test.go@>=
+func TestWaitingReaderSurvivesTheFirst(t *testing.T) {
+	root := t.TempDir()
+	p := newProcessor(t, root)
+	p.byTag["fake"].Command = func(cmd, fname string) [][]string {
+		return [][]string{{"sh", "-c", "sleep 0.5; cp " + fname + ".txt " + fname + ".svg"}}
+	}
+	ctx, leave := context.WithCancel(context.Background())
+	defer leave()
+	first := make(chan error, 1)
+	go func() {
+		doc, _ := htmldoc.Parse(strings.NewReader(`<fake>wait</fake>`), p.RawTags()...)
+		first <- p.Process(ctx, doc, Request{BaseURI: "/p.html"})
+	}()
+	@<Wait until an engine is running under |root|@>
+	time.AfterFunc(100*time.Millisecond, leave)
+	doc := process(t, p, `<fake>wait</fake>`, Request{})
+	if err := <-first; err != context.Canceled {
+		t.Errorf("the first reader got %v, want context.Canceled", err)
+	}
+	if n := len(htmldoc.Elements(doc, "img")); n != 1 {
+		t.Errorf("the second reader got %q", htmldoc.TextContent(doc))
+	}
+}
+
+@ A running engine can be told by its scratch directory.
+@<Wait until an engine is running under |root|@>=
+for range 500 {
+	if jobs, _ := filepath.Glob(filepath.Join(root, "images", ".tmp", "job-*")); len(jobs) > 0 {
+		break
+	}
+	time.Sleep(10 * time.Millisecond)
+}
+
 @ The \.{<img src="....txt">} form must render just like the custom element,
 and a relative \.{src} resolves against the directory of the page.
 @(render_test.go@>=
@@ -1289,66 +1578,6 @@ func TestRejectsDisallowedCommand(t *testing.T) {
 	}
 }
 
-@ An SVG already on disk is reused untouched. I plant a sentinel where the
-image belongs and check that it survives an ordinary request, and that both
-\.{?debug} and \.{cache="no"} replace it.
-@(render_test.go@>=
-func TestCacheReusesRenderedFile(t *testing.T) {
-	root := t.TempDir()
-	p := newProcessor(t, root)
-	svg := filepath.Join(root, "images", nameOf("keep")+".svg")
-	writeFile(t, svg, "SENTINEL")
-	process(t, p, `<fake>keep</fake>`, Request{})
-	if got := readFile(t, svg); got != "SENTINEL" {
-		t.Errorf("cached file was rebuilt: %q", got)
-	}
-	@<Check that |NoCache| and \.{cache="no"} rebuild |svg|@>
-}
-
-@ The sentinel is planted again in between, or the second check would pass on
-the work of the first.
-@<Check that |NoCache| and...@>=
-process(t, p, `<fake>keep</fake>`, Request{NoCache: true})
-if got := readFile(t, svg); got != "P:keep:Q" {
-	t.Errorf("NoCache did not rebuild: %q", got)
-}
-writeFile(t, svg, "SENTINEL")
-process(t, p, `<fake cache="no">keep</fake>`, Request{})
-if got := readFile(t, svg); got != "P:keep:Q" {
-	t.Errorf(`cache="no" did not rebuild: %q`, got)
-}
-
-@ The words \.{plumless} and \.{buckeroo} have the same CRC-32, as it happens.
-When pictures were named by it, drawing the second replaced the picture of the
-first, and this test makes sure that it no longer does.
-@(render_test.go@>=
-func TestSameCRCKeepsTwoPictures(t *testing.T) {
-	root := t.TempDir()
-	p := newProcessor(t, root)
-	process(t, p, `<fake>plumless</fake>`, Request{})
-	process(t, p, `<fake cache="no">buckeroo</fake>`, Request{})
-	for _, s := range []string{"plumless", "buckeroo"} {
-		if got := readFile(t, filepath.Join(root, "images", nameOf(s)+".svg")); got != "P:"+s+":Q" {
-			t.Errorf("picture of %s = %q", s, got)
-		}
-	}
-}
-
-@ A change to |Wrap| must lead to a new picture, even though the author's
-source is the same and the cache is on.
-@(render_test.go@>=
-func TestChangedWrapRedraws(t *testing.T) {
-	p := newProcessor(t, t.TempDir())
-	before := process(t, p, `<fake>x</fake>`, Request{})
-	p.byTag["fake"].Wrap = func(source string) string { return "new:" + source }
-	after := process(t, p, `<fake>x</fake>`, Request{})
-	a, _ := htmldoc.Attr(htmldoc.Elements(before, "img")[0], "src")
-	b, _ := htmldoc.Attr(htmldoc.Elements(after, "img")[0], "src")
-	if a == b {
-		t.Errorf("both pictures are %q", a)
-	}
-}
-
 @ The attributes the pipeline consumes must not survive into the output.
 @(render_test.go@>=
 func TestConsumedAttributesAreRemoved(t *testing.T) {
@@ -1383,48 +1612,6 @@ func TestUpdatersSelectPerTag(t *testing.T) {
 	}
 }
 
-@ Now for parallel work, where the mistakes are that no single run of a
-program is sure to show. These two tests are meant to be run under
-\.{go test -race}. The first has forty different nodes in one page.
-@(render_test.go@>=
-func TestConcurrentNodes(t *testing.T) {
-	p := newProcessor(t, t.TempDir())
-	var b strings.Builder
-	for i := range 40 {
-		b.WriteString("<fake>n");b.WriteString(strconv.Itoa(i));b.WriteString("</fake>")
-	}
-	doc := process(t, p, b.String(), Request{})
-	if n := len(htmldoc.Elements(doc, "img")); n != 40 {
-		t.Fatalf("got %d img elements, want 40", n)
-	}
-	if n := len(htmldoc.Elements(doc, "pre")); n != 0 {
-		t.Errorf("got %d error nodes, want none", n)
-	}
-}
-
-@ In the second, eight pages race on the same source, and must not fight over
-its one file.
-@(render_test.go@>=
-func TestConcurrentIdenticalSources(t *testing.T) {
-	root := t.TempDir()
-	p := newProcessor(t, root)
-	done := make(chan struct{})
-	for range 8 {
-		go func() {
-			defer func() { done <- struct{}{} }()
-			doc, _ := htmldoc.Parse(strings.NewReader(`<fake>same</fake>`), p.RawTags()...)
-			p.Process(context.Background(), doc, Request{BaseURI: "/p.html"})
-		}()
-	}
-	for range 8 {
-		<-done
-	}
-	svg := filepath.Join(root, "images", nameOf("same")+".svg")
-	if got := readFile(t, svg); got != "P:same:Q" {
-		t.Errorf("svg = %q", got)
-	}
-}
-
 @* Tests with real engines.
 The engines are real programs, so the remaining tests run only where they are
 installed, and skip themselves elsewhere.
@@ -1433,6 +1620,31 @@ func requireCommand(t *testing.T, name string) {
 	t.Helper()
 	if _, err := exec.LookPath(name); err != nil {
 		t.Skipf("%s is not installed", name)
+	}
+}
+
+@ First of all, the circle. I have claimed in this document that its SVG has a
+certain name and contains a single path. If I ever change |MetaPost| and forget
+to change the claim, this test will remind me.
+@(render_test.go@>=
+func TestCircleOfTheIntroduction(t *testing.T) {
+	requireCommand(t, "mpost")
+	root := t.TempDir()
+	p, err := New(Options{Root: root, Logger: quietLogger()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const page = "<metapost width=\"200\">\nbeginfig(1)\n" +
+		"  draw fullcircle scaled 2cm;\nendfig;\n</metapost>"
+	const name = "/images/mpost-" +
+		"224568535757339943948ed7fa0088d24f381df43bd74e509abcc02a1a05bdbc" + ".svg"
+	var b strings.Builder
+	htmldoc.Render(&b, process(t, p, page, Request{}))
+	if want := `<img width="200" src="` + name + `"/>`; !strings.Contains(b.String(), want) {
+		t.Fatalf("got %q, want it to contain %q", b.String(), want)
+	}
+	if n := strings.Count(readFile(t, filepath.Join(root, name)), "<path"); n != 1 {
+		t.Errorf("the circle has %d paths, want 1", n)
 	}
 }
 
