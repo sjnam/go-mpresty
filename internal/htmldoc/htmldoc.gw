@@ -35,6 +35,7 @@ import (
 	"crypto/rand"
 	"io"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -75,7 +76,7 @@ an opaque token; after parsing, each token, now a text node in the tree, is
 replaced by the body it stands for:
 $$\vbox{\halign{#\hfil\quad&\.{#}\hfil\cr
 the page&<metapost>if a<b: draw z1--z2; fi</metapost>\cr
-what is parsed&<metapost>mprestyrawX7Q...K20</metapost>\cr
+what is parsed&<metapost>mprestyrawX7Q...K20z</metapost>\cr
 the text node&if a<b: draw z1--z2; fi\cr}}$$
 The trick works because a token is a run of letters and digits, so neither
 the tokenizer nor the entity decoder has any reason to touch it.
@@ -90,7 +91,8 @@ func Parse(r io.Reader, rawTags ...string) (*Node, error) {
 	if err != nil {
 		return nil, err
 	}
-	src, bodies := string(b), make(map[string]string)
+	src := string(b)
+	var bodies []string
 	if len(rawTags) > 0 && strings.Contains(src, "<") {
 		@<Lift the body of every raw element out of |src| into |bodies|@>
 	}
@@ -104,58 +106,92 @@ func Parse(r io.Reader, rawTags ...string) (*Node, error) {
 	return doc, nil
 }
 
-@ A regular expression finds each raw element: its start tag (with whatever
-attributes), its body, and its end tag. The body is matched lazily so that
-two elements in a row are two matches, not one long one. Flag \.{s} lets
-\.{.}\ match a newline, since figures span many lines, and flag \.{i}
-accepts \.{<MetaPost>} as HTML would. An element with an empty body, such as
-\.{<metapost src="tree.mp"></metapost>}, is left alone; there is nothing to
-protect.
+@ My first version found the graphics elements with a regular expression.
+Everybody knows that HTML cannot be parsed with regular expressions, but it
+took me until December 2026 to see where that hurts. The expression knew
+nothing of context, so it also lifted the body out of an element that had been
+commented out, or that stood in a \.{<textarea>}, where the parser sees no
+element at all; the token was not found again, and the reader of the page got
+\.{mprestyraw...}\ in place of the source. And a \.{>} inside an attribute
+value hid the start tag, so that the body went unshielded.
 
-Everybody knows that HTML cannot be parsed with regular expressions, and this
-one has its limits too. An attribute value with a \.{>} in it hides the start
-tag, so that the body goes unshielded. And the expression knows nothing of
-context, so it also lifts a body out of an element that has been commented
-out, or that stands in a \.{<textarea>}; the next section does not find that
-token again, and it stays in the page. No engine ever sees such an element,
-so nothing is harmed but the comment.
+The package that parses the page has a tokenizer, which knows all about
+comments and quotes, so now I let it find the start tags. It promises that the
+raw bytes of its tokens, laid end to end, are the input; hence |pos|, the sum
+of their lengths, is always the place in |src| where the next token begins.
+When a start tag bears one of our names, the body begins right there. What has
+been copied to |out| so far is everything before |start|, with each body
+replaced by its token.
 
-@ Every token begins with a prefix drawn at random for this call, followed by
-a serial number. The randomness is cheap insurance against a page that
-happens to contain a word looking like a token; a fixed prefix would make
-that a matter of luck, a fresh random one makes it a matter of probability
-$2^{-130}$. The function |rand.Text|, new in \GO/~1.24, returns 26 characters
-from the base-32 alphabet, letters and digits only, which is just what we
-need. (My first version encoded eight random bytes in hex, and had to decide
-what to do if the operating system ever refused to supply them. |rand.Text|
-cannot fail.)
+A custom element that closes itself, as in \.{<metapost src="tree.mp"/>}, is
+an ordinary start tag to an HTML parser, so it is one here.
 @<Lift the body of every raw element out of |src| into |bodies|@>=
-prefix := "mprestyraw" + rand.Text()
-for _, tag := range rawTags {
-	q := regexp.QuoteMeta(tag)
-	re := regexp.MustCompile(`(?is)(<` + q + `\b[^<>]*>)(.*?)(</` + q + `\s*>)`)
-	src = re.ReplaceAllStringFunc(src, func(m string) string {
-		g := re.FindStringSubmatch(m)
-		if g[2] == "" {
-			return m
-		}
-		token := prefix + strconv.Itoa(len(bodies))
-		bodies[token] = g[2]
-		return g[1] + token + g[3]
-	})
+var out strings.Builder
+start, pos := 0, 0
+@<Draw a random |prefix| for the tokens@>
+z := html.NewTokenizer(strings.NewReader(src))
+for t := z.Next(); t != html.ErrorToken; t = z.Next() {
+	pos += len(z.Raw())
+	if t != html.StartTagToken && t != html.SelfClosingTagToken {
+		continue
+	}
+	name, _ := z.TagName()
+	if slices.Contains(rawTags, string(name)) {
+		@<Lift the body that begins at |pos|, up to the end tag of |name|@>
+	}
 }
+out.WriteString(src[start:])
+src = out.String()
 
-@ Putting the bodies back is a walk over the text nodes, looking for those
-that hold a token and nothing else. The parser hands a token back exactly as
-it received it, but I compare after trimming white space all the same, so that
-the restoration does not depend on the parser never merging a token with a
-neighbouring blank.
+@ The body ends where the body of a \.{<script>} would, at the first \.{</}
+followed by the name and then by a blank, a slash or a \.{>}. Here a regular
+expression is just the thing, since in raw text there is no context to know
+about. If the end tag is missing we leave the element to the parser; and if
+the body is empty, as in \.{<metapost src="tree.mp"></metapost>}, there is
+nothing to protect.
+
+The tokenizer must not see the body, so a new one takes over at the end tag.
+@<Lift the body that begins at |pos|, up to the end tag of |name|@>=
+endTag := regexp.MustCompile(`(?i)</` + regexp.QuoteMeta(string(name)) + `[\s/>]`)
+end := endTag.FindStringIndex(src[pos:])
+if end == nil || end[0] == 0 {
+	continue
+}
+token := prefix + strconv.Itoa(len(bodies)) + "z"
+bodies = append(bodies, token, src[pos:pos+end[0]])
+out.WriteString(src[start:pos])
+out.WriteString(token)
+pos += end[0]
+start = pos
+z = html.NewTokenizer(strings.NewReader(src[pos:]))
+
+@ A token is a prefix drawn at random for this call, a number, and the letter
+\.{z}. The number is the length of |bodies|, which holds tokens and bodies by
+turns; it grows with every token, so no two are the same. The \.{z} is there
+so that no token is the beginning of another, as one ending in \.{2} would be of
+one ending in \.{20}.
+
+The randomness is cheap insurance against a page that happens to contain a
+word looking like a token; a fixed prefix would make that a matter of luck, a
+fresh random one makes it a matter of probability $2^{-130}$. The function
+|rand.Text|, new in \GO/~1.24, returns 26 characters from the base-32
+alphabet, letters and digits only, which is just what we need. (At first I
+encoded eight random bytes in hex, and had to decide what to do if the
+operating system ever refused to supply them. |rand.Text| cannot fail.)
+@<Draw a random |prefix| for the tokens@>=
+prefix := "mprestyraw" + rand.Text()
+
+@ Putting the bodies back is a walk over the text nodes, for a token always
+begins as the text right after a start tag. I do not count on its having a
+node to itself, since the parser is free to drop a tag where it does not
+belong, as inside a \.{<select>}, and to join the texts around it. So the
+tokens are replaced wherever they occur in a text. A |strings.Replacer| does
+them all at once, and takes its pairs in just the form that |bodies| has.
 @<Put every body in |bodies| back into |doc|@>=
+restore := strings.NewReplacer(bodies...)
 Walk(doc, func(n *Node) {
 	if n.Type == TextNode {
-		if body, ok := bodies[strings.TrimSpace(n.Data)]; ok {
-			n.Data = body
-		}
+		n.Data = restore.Replace(n.Data)
 	}
 })
 
@@ -370,6 +406,68 @@ func TestParseLeavesOrdinaryMarkupAlone(t *testing.T) {
 	}
 	if got := TextContent(Elements(doc, "h1")[0]); got != "t" {
 		t.Errorf("h1 text = %q, want t", got)
+	}
+}
+
+@ What only looks like a graphics element must come through as if we had never
+heard of graphics elements. So each of these pages is parsed twice, with and
+without raw tags, and the two must serialize alike: an element in a comment,
+in the raw text of a \.{<script>}, in a \.{<textarea>}, where entities are
+decoded, and in an attribute value.
+@(htmldoc_test.go@>=
+func TestParseIgnoresWhatIsNoElement(t *testing.T) {
+	for _, in := range []string{
+		`<!-- <metapost>if a<b: x&amp;y fi</metapost> --><p>t</p>`,
+		`<script>s = "<metapost>if a<b: x&amp;y fi</metapost>";</script>`,
+		`<textarea><metapost>if a<b: x&amp;y fi</metapost></textarea>`,
+		`<p title="<metapost>if a<b: x&amp;y fi</metapost>">t</p>`,
+	} {
+		@<Check that |in| serializes alike with and without raw tags@>
+	}
+}
+
+@ The parser without raw tags is the judge, so the test need not know how it
+escapes what.
+@<Check that |in| serializes alike...@>=
+var got, want strings.Builder
+for _, c := range []struct {
+	out  *strings.Builder
+	tags []string
+}{{&got, []string{"metapost"}}, {&want, nil}} {
+	doc, err := Parse(strings.NewReader(in), c.tags...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := Render(c.out, doc); err != nil {
+		t.Fatal(err)
+	}
+}
+if got.String() != want.String() {
+	t.Errorf("Parse(%q) gives %q, want %q", in, got.String(), want.String())
+}
+
+@ The opposite mistake is to miss an element that is one. These have an
+attribute value with a \.{>} in it, capital letters, the text of another
+graphics element inside, and a \.{<select>} around them, which makes the parser
+drop the tags and join the texts. Twelve elements before them make sure that
+the numbers in the tokens reach two digits.
+@(htmldoc_test.go@>=
+func TestParseFindsEveryElement(t *testing.T) {
+	const body = `if a<b: "<graphviz>x</graphviz>" fi`
+	for _, in := range []string{
+		`<metapost title="a>b">` + body + `</metapost>`,
+		`<MetaPost>` + body + `</METAPOST >`,
+		`<select>1<metapost>` + body + `</metapost>2</select>`,
+	} {
+		in = strings.Repeat("<metapost>a<b</metapost>", 12) + in
+		doc, err := Parse(strings.NewReader(in), "graphviz", "metapost")
+		if err != nil {
+			t.Fatal(err)
+		}
+		text := TextContent(doc)
+		if !strings.Contains(text, body) || strings.Count(text, "a<b") != 13 || strings.Contains(text, "mprestyraw") {
+			t.Errorf("Parse(%q) has the text %q", in, text)
+		}
 	}
 }
 
