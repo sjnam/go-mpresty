@@ -3,16 +3,14 @@
 @i ../../limbo.gw
 
 @* Introduction.
-In the OpenResty version of mpresty the web server was nginx itself, and its
-configuration file \.{mpresty.conf} did the routing: one \.{location} block
-per special page, each with a little Lua in it, and nginx's own static file
-handler for everything else. This package takes the place of that file and of
-\.{lib/mpresty.lua}, which the blocks called. It serves a document root. HTML
-pages go through the renderer of package |render| on their way out; every
-other file goes out as it is.
+A static file server is a handful of lines in \GO/, and this package is one,
+with a single difference: when the file is an HTML page, it goes through the
+renderer of package |render| on its way out. Every other file goes out as it
+is. An author can therefore write pages with a text editor, drop them into
+the document root, and find the figures drawn.
 
-The routes are the ones \.{mpresty.conf} declared, so the sample pages that
-came with the original work unchanged:
+A few pages of the sample site ask for more than that, and have routes of
+their own:
 $$\vbox{\halign{\.{#}\hfil\quad&#\hfil\cr
 /*.html&rendered with the default rewrite to \.{<img>}\cr
 /benchmark.html&the same, with the elapsed time appended\cr
@@ -20,8 +18,12 @@ $$\vbox{\halign{\.{#}\hfil\quad&#\hfil\cr
 /updatenode.html&a different rewrite for each tag\cr
 /preview.gxn&renders a snippet posted from a form\cr
 \hbox{\rm everything else}&served as a static file\cr}}$$
+The last but one deserves the most attention. It accepts source from anybody,
+and I got it wrong at first.
 
-@ The skeleton of the package.
+@ The skeleton of the package. We shall look at the routes first, then at the
+benchmark and the preview, and last at the functions that rewrite the nodes of
+the special pages.
 @c
 package server
 
@@ -57,7 +59,10 @@ type Server struct {
 	log     *slog.Logger
 }
 
-@ @<Functions@>=
+@ The root is made absolute once and for all, so that the check on every
+path below compares like with like, and does not depend on the directory the
+server happens to run in.
+@<Functions@>=
 func New(root string, proc *render.Processor, log *slog.Logger) (*Server, error) {
 	abs, err := filepath.Abs(root)
 	if err != nil {
@@ -77,10 +82,10 @@ func New(root string, proc *render.Processor, log *slog.Logger) (*Server, error)
 
 @* Routes.
 The routing table uses the patterns of |http.ServeMux| as of \GO/~1.22, with a
-method in front. Most routes are the page handler with different updaters; in
-Lua each of them was a separate file next to the configuration
-(\.{exemples.lua}, \.{upnode.lua}), here each is a function value. The two
-that do more get sections of their own.
+method in front. Most routes are the same page handler with different
+{\it updaters}, the functions that decide what becomes of a graphics element
+once its picture exists; they are values, so a route is one line. The two
+routes that do more get parts of their own.
 @<Functions@>=
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
@@ -92,9 +97,11 @@ func (s *Server) Handler() http.Handler {
 	return mux
 }
 
-@ The page handler is a closure over its updaters. A path ending in a slash
-means the directory's \.{index.html}. Anything that is not HTML goes to the
-static file server.
+@ The page handler is a closure over its updaters. It reads the page, parses
+it, renders it and sends it; at each step something may go wrong, and then
+|fail| finds the right status for the error. A path ending in a slash means
+the directory's \.{index.html}. Anything that is not HTML goes to the static
+file server, and never comes near the renderer.
 @<Functions@>=
 func (s *Server) page(up render.Updaters) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -136,7 +143,10 @@ if strings.HasPrefix(name, s.root+string(os.PathSeparator)) {
 	err = fs.ErrPermission
 }
 
-@ @<Render |doc| with |up| and send it@>=
+@ The page is rendered completely before its first byte is sent, so an error
+can still become a proper status. The page handler and the preview share this
+section; each has variables |doc|, |uri| and |up| of its own for it.
+@<Render |doc| with |up| and send it@>=
 out, err := s.render(r, doc, uri, up)
 if err != nil {
 	s.fail(w, r, err)
@@ -146,9 +156,9 @@ w.Header().Set("Content-Type", "text/html; charset=utf-8")
 w.Write(out)
 
 @ Rendering a page is process, then serialize. The query parameter
-\.{?debug} rebuilds every image on the page, as it did in Lua; the request's
-context goes to the processor, so the engines stop working on a page as soon
-as its client hangs up.
+\.{?debug} rebuilds every image on the page, for the author who suspects a
+stale one. The request's context goes to the processor, so the engines stop
+working on a page as soon as its client hangs up.
 @<Functions@>=
 func (s *Server) render(r *http.Request, doc *htmldoc.Node, uri string, up render.Updaters) ([]byte, error) {
 	req := render.Request{
@@ -184,13 +194,15 @@ func (s *Server) fail(w http.ResponseWriter, r *http.Request, err error) {
 }
 
 @* The benchmark page.
-\.{benchmark.html} holds thirty-two \MP/ figures. In \.{mpresty.conf}, its
-\.{content\_by\_lua\_block} timed the rendering and appended the elapsed
-seconds to the page. In December 2026 I added four Graphviz figures and three
-\TikZ/ ones, so that every engine is timed. Here the ordinary page handler
-does the rendering, and a wrapper around it does the timing. The wrapper must
-not append its paragraph to a 404 or a 500, so it slips a |recorder| between
-the handler and the real response writer to learn the status.
+How long does a page full of figures take? \.{benchmark.html} holds
+thirty-two \MP/ figures, and since December 2026 four Graphviz figures and
+three \TikZ/ ones, so that every engine is timed; the server appends the
+elapsed seconds to the page.
+
+The ordinary page handler does the rendering, and a wrapper around it does the
+timing. The wrapper must not append its paragraph to a 404 or a 500, so it
+slips a |recorder| between the handler and the real response writer to learn
+the status.
 @<Route \.{/benchmark.html}@>=
 inner := s.page(render.Updaters{})
 mux.HandleFunc("GET /benchmark.html", func(w http.ResponseWriter, r *http.Request) {
@@ -210,60 +222,63 @@ type recorder struct {
 	status int
 }
 
-@ @<Functions@>=
+@ The embedded |ResponseWriter| does everything else, so only this one method
+has to be overridden.
+@<Functions@>=
 func (r *recorder) WriteHeader(code int) {
 	r.status = code
 	r.ResponseWriter.WriteHeader(code)
 }
 
 @* The preview.
-\.{preview.html} is a form with a text area, a choice of engine and a choice of
-command. It posts them to \.{/preview.gxn}, and gets back the picture, or the
-error. The handler builds a one-element document around the submitted code
-and runs it through the same pipeline as any page, which is what
-\.{preview.lua} did. The element turns the cache off, since an author
-previewing is about to change the code anyway, and asks for a width of 400.
-
-Anyone may post to this route, so whatever arrives in the form is hostile
-until proved otherwise.
-
-The graphics tag is checked against the registered renderers up front, so that
-the form cannot name an arbitrary element.
+\.{preview.html} is a form with a text area, a choice of engine and a choice
+of command. It posts them to \.{/preview.gxn}, and gets back the picture, or
+the error. The handler builds a one-element document around the submitted code
+and runs it through the same pipeline as any page, so what the author sees
+here is what a page will show.
 @<Route \.{/preview.gxn}@>=
 allowed := make(map[string]bool, len(s.rawTags))
 for _, tag := range s.rawTags {
 	allowed[tag] = true
 }
 mux.HandleFunc("POST /preview.gxn", func(w http.ResponseWriter, r *http.Request) {
-	if err := r.ParseForm(); err != nil {
-		http.Error(w, "400 bad request", http.StatusBadRequest)
-		return
-	}
-	gx := r.PostFormValue("gx")
-	if !allowed[gx] {
-		http.Error(w, "400 unknown graphics tag", http.StatusBadRequest)
-		return
-	}
+	@<Check the posted form, and let |gx| be its graphics tag@>
 	@<Build the document |doc| around the posted code@>
 	uri := "/preview.gxn"
 	up := render.Updaters{}
 	@<Render |doc| with |up| and send it@>
 })
 
-@ Until November 2026 this handler did what \.{preview.lua} had done: it
-pasted the form's fields into a string of HTML,
-$$\hbox{\.{<metapost cmd="mpost" cache='no' width='400'>}\it code\/\.{</metapost>}}$$
-and parsed it like any page. That let the poster write markup as well as
-graphics. A code field of \.{x</metapost><img src="http://10.0.0.1/a.mp">}
-closes the element early and adds an image whose source is remote, and the
-renderer obligingly fetched it: from the server, on the poster's behalf, from
-any host the server can reach and the poster cannot. That is server-side
-request forgery. The command field allowed the same through a stray quote,
-and quoting it with \.{\%q} did not help, since \GO/'s escapes are not
-HTML's. Shielding was no defence either, because the code chose where the
-element ended.
+@ Anyone may post to this route, so whatever arrives in the form is hostile
+until proved otherwise. The graphics tag is checked first, against the tags of
+the registered renderers, so that the form cannot name an arbitrary element.
+The command is left to the renderer, which has its own list of those. The
+code cannot be checked at all; we can only take care what is done with it.
+@<Check the posted form, and let |gx| be its graphics tag@>=
+if err := r.ParseForm(); err != nil {
+	http.Error(w, "400 bad request", http.StatusBadRequest)
+	return
+}
+gx := r.PostFormValue("gx")
+if !allowed[gx] {
+	http.Error(w, "400 unknown graphics tag", http.StatusBadRequest)
+	return
+}
 
-So the document is no longer written as text. An empty document comes from
+@ The obvious way to build the document is to paste the form's fields into a
+string of HTML,
+$$\hbox{\.{<metapost cmd="mpost" cache='no' width='400'>}\it code\/\.{</metapost>}}$$
+and to parse it like any page. That is what I did until November 2026, and it
+was a mistake, because it let the poster write markup as well as graphics. A
+code field of \.{x</metapost><img src="http://10.0.0.1/a.mp">} closes the
+element early and adds an image whose source is remote, and the renderer
+obligingly fetched it: from the server, on the poster's behalf, from any host
+the server can reach and the poster cannot. That is server-side request
+forgery. The command field allowed the same through a stray quote, and quoting
+it with \.{\%q} did not help, since \GO/'s escapes are not HTML's. Shielding
+was no defence either, because the code chose where the element ended.
+
+@ So the document is no longer written as text. An empty document comes from
 the parser, which supplies \.{<html>}, \.{<head>} and \.{<body>}, and the
 graphics element is built as a node and hung in the body. Each field goes to
 one place and is never parsed: the command is the value of one attribute, the
@@ -273,6 +288,9 @@ particular none can add a \.{src}, and the preview reads no source but the
 one posted to it. The renderer's own list of commands still has the final say
 on \.{cmd}, which reaches the engine as an element of an argument vector,
 never as a word for a shell.
+
+The element also turns the cache off, since an author previewing is about to
+change the code anyway, and asks for a width of 400.
 @<Build the document |doc| around the posted code@>=
 doc, err := htmldoc.Parse(strings.NewReader(""))
 if err != nil {
@@ -289,20 +307,19 @@ htmldoc.SetTextContent(el, r.PostFormValue("code"))
 htmldoc.Elements(doc, "body")[0].AppendChild(el)
 
 @* Updaters.
-The Lua version let a page customize its rewrite by dropping a \.{.lua} file
-next to the configuration. In \GO/ the same customization is an
-|render.UpdateNodeFunc| registered on a route in |Handler|. That is the one
-thing the port gives up: changing a rewrite now means recompiling. Embedding
-a Lua interpreter would bring the old flexibility back, if it ever seems worth
-the dependency.
+An updater is an |render.UpdateNodeFunc|, a function that rewrites a graphics
+element once its picture is drawn. It is registered on a route in |Handler|,
+so a page with a rewrite of its own means a change here and a recompilation.
+An embedded scripting language would let the authors of pages write updaters
+themselves, but two sample pages hardly justify the dependency.
 
 \.{exemples.html} is a gallery for learning \MP/, Graphviz and \TikZ/, so
 each example shows its source, the picture it makes, and a rule to separate it
 from the next. The graphics element becomes a figure holding those three.
-Until December 2026 it became a paragraph, as in the Lua version, but HTML
-closes a paragraph at the start of a \.{<pre>}, so the browser took the three
-apart and a page could not style them as one; a \.{<figure>} may hold them
-all. Attributes the author gave the element stay on the figure.
+Until December 2026 it became a paragraph, but HTML closes a paragraph at the
+start of a \.{<pre>}, so the browser took the three apart and a page could not
+style them as one; a \.{<figure>} may hold them all. Attributes the author
+gave the element stay on the figure.
 @<Functions@>=
 func ExemplesUpdateNode(doc, node *htmldoc.Node, uri, content string) {
 	htmldoc.Rename(node, "figure")
@@ -350,7 +367,8 @@ import (
 
 @<Test helpers@>
 
-@ @<Test helpers@>=
+@ The fake engine keeps the tests quick, and a silent logger keeps them quiet.
+@<Test helpers@>=
 func newServer(t *testing.T, files map[string]string) http.Handler {
 	t.Helper()
 	root := t.TempDir()
@@ -366,7 +384,8 @@ func newServer(t *testing.T, files map[string]string) http.Handler {
 	return s.Handler()
 }
 
-@ @<Write |body| to |name| under |root|@>=
+@ A name may contain directories, which are made on the way.
+@<Write |body| to |name| under |root|@>=
 full := filepath.Join(root, filepath.FromSlash(name))
 if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
 	t.Fatal(err)
@@ -375,7 +394,9 @@ if err := os.WriteFile(full, []byte(body), 0o644); err != nil {
 	t.Fatal(err)
 }
 
-@ @<Let |proc| be a processor with the fake engine@>=
+@ The fake claims the element \.{<fake>} and the extension \.{.txt}, and its
+one command is \.{cp}.
+@<Let |proc| be a processor with the fake engine@>=
 fake := &render.Renderer{
 	Tag:      "fake",
 	Ext:      "txt",

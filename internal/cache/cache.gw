@@ -1,26 +1,35 @@
 \def\title{CACHE}
 
 @i ../../limbo.gw
+\input luamplib.sty
 
 @* Introduction.
-The OpenResty version of mpresty kept the bodies of remote graphics sources
-in an nginx shared dictionary, declared in \.{mpresty.conf} as
-$$\hbox{\.{lua\_shared\_dict mpresty\_cache 10m;}}$$
-A shared dictionary is a curious beast. It lives in shared memory so that
-several nginx worker processes can see it, and it is bounded in bytes because
-shared memory cannot grow. When I ported mpresty to \GO/ in August 2026
-neither property was worth keeping: there is one process, and its heap grows
-as it likes. What remains is the essence of the thing, a table that forgets
-what nobody has asked for lately.
+The source of a figure need not live in the page that shows it. It may be a
+file on another site, named by its URL, and then every view of the page would
+fetch it over the network, only to discover that the figure was drawn long
+ago. This package remembers such sources, so that the renderer can ask for
+one by its URL and usually be spared the trip.
 
-So this package is a plain {\it least recently used\/} cache of strings,
-bounded by the number of entries rather than their size, and guarded by a
-single mutex so that the goroutines rendering a page may share it. The
-renderer keys it by the URL of a remote source; nothing else in mpresty uses
-it.
+A \GO/ map from URLs to strings, with a mutex around it, would almost do. Its
+one fault is that it never forgets, and a server runs for months. So the
+package is a {\it least recently used\/} cache: it holds a fixed number of
+entries, and when one more arrives, it drops the one that nobody has asked
+for in the longest time. Goroutines rendering different parts of a page share
+it freely.
 
-@ The whole package fits in one file. Its skeleton lists the parts in the
-order I explain them.
+@ I should say what the cache does not do. It bounds the number of entries,
+not their size. The renderer reads at most four megabytes of any source, so in
+theory 4096 entries could fill sixteen gigabytes; but only the site's own
+pages can name a remote source, and the source of a figure is short, so I did
+not think it worth counting bytes.
+
+Nor does an entry expire. If the file on the other site changes, we go on
+drawing the old one until its entry is pushed out, or until somebody asks for
+the page with \.{?debug}, which fetches the source anew and stores it here in
+place of the old.
+
+@ The whole package is one type and four little functions, in the order in
+which I explain them.
 @c
 package cache
 
@@ -33,12 +42,37 @@ import (
 @<Functions@>
 
 @* The cache.
-The classic way to build an LRU cache is a hash table whose values point into
-a doubly linked list. The list keeps the entries in order of use, most recent
-at the front; the table finds an entry's place in the list in constant time.
-A hit moves the entry to the front, and when the cache overflows the entry at
-the back is the one nobody has missed. The standard package |list| provides
-the list, and a \GO/ map provides the table.
+Two questions must be answered quickly: where is the entry for this key, and
+which entry has gone unused the longest? A hash table answers the first but
+knows nothing of order. A list kept in order of use answers the second, but
+finding a key in it means walking it. The classic solution is to have both,
+with the values of the table pointing into the list. Here are three entries,
+of which \.{a} was used last:
+$$\mplibcode
+beginfig(1)
+  numeric u; u:=1cm;
+  path bx; bx:=(-.55u,-.3u)--(.55u,-.3u)--(.55u,.3u)--(-.55u,.3u)--cycle;
+  pair p[], q[];
+  for i=1 upto 3: p[i]:=(2.4u*i,0); q[i]:=(2.4u*i,1.5u); endfor
+  for i=1 upto 3:
+    draw bx shifted p[i];
+    draw (-.3u,-.25u)--(.3u,-.25u)--(.3u,.25u)--(-.3u,.25u)--cycle shifted q[i];
+  endfor
+  label(btex \.{a} etex, p1); label(btex \.{c} etex, p2); label(btex \.{b} etex, p3);
+  label(btex \.{a} etex, q1); label(btex \.{b} etex, q2); label(btex \.{c} etex, q3);
+  for i=1 upto 2: drawdblarrow (p[i]+(.55u,0))--(p[i+1]-(.55u,0)); endfor
+  drawarrow (q1-(0,.25u))--(p1+(0,.3u));
+  drawarrow (q2-(0,.25u))--(p3+(-.1u,.3u));
+  drawarrow (q3-(0,.25u))--(p2+(.1u,.3u));
+  label.lft(btex |items| etex, (1.5u,1.5u));
+  label.lft(btex |ll| etex, (1.5u,0));
+  label.bot(btex front etex, p1-(0,.35u));
+  label.bot(btex back etex, p3-(0,.35u));
+endfig;
+\endmplibcode$$
+A hit moves its entry to the front of the list; an overflow drops the entry at
+the back. Both take constant time. The standard package |list| provides the
+list, and a \GO/ map provides the table.
 
 Each list element carries an |entry|, which remembers its own key as well as
 its value. The key looks redundant, since the map already knows it, but
@@ -52,9 +86,11 @@ type entry struct {
 }
 
 @ The cache itself is the list, the map, the capacity, and the mutex that
-protects all three. Every method takes the mutex for its whole body; the
-work done under it is a map lookup and a few pointer swaps, far too little
-to be worth anything finer.
+protects all three. Between calls two things hold: the map and the list have
+the same entries, each key leading to the element that carries it, and there
+are never more than |cap| of them. Every method takes the mutex for its whole
+body, so nobody sees the moments in between. The work done under it is a map
+lookup and a few pointer swaps, far too little to be worth anything finer.
 @<The cache type@>=
 type Cache struct {
 	mu    sync.Mutex
@@ -117,7 +153,8 @@ func (c *Cache) Set(key, val string) {
 	}
 }
 
-@ The size is reported for the tests' sake.
+@ The size is reported for the tests' sake. By the invariant the length of
+the list will do as well as the size of the map.
 @<Functions@>=
 func (c *Cache) Len() int {
 	c.mu.Lock()

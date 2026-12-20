@@ -3,21 +3,28 @@
 @i ../../limbo.gw
 
 @* Introduction.
-This is the command \.{mpresty}, which serves a document root and turns the
-\MP/, Graphviz and \TikZ/ source embedded in its HTML pages into SVG images. It
-is a \GO/ port of \.{https://github.com/sjnam/mpresty}, which did the same
-with OpenResty and Lua; I made the port in August 2026, and rewrote it as a
-set of literate programs a few months later. This one is the smallest of
-them. It reads the command line, wires together the pieces that the other
-programs build, and serves until it is told to stop:
+Putting a figure on a web page usually means a detour. The author writes it
+in \MP/, say, runs \.{mpost}, copies the SVG file into the site, links it
+with an \.{<img>}, and does it all again after every change. This program,
+\.{mpresty}, takes the detour away. The source of the figure stays in the
+page, written in \MP/, Graphviz or \TikZ/, and the server draws it when
+somebody asks for the page. I wrote the program in August 2026, and rewrote
+it as a set of literate programs that November.
+
+There are five of them, and this is the smallest: it reads the command line,
+wires together the pieces that the others build, and serves until it is told
+to stop. The others are
 $$\vbox{\halign{\.{#}\hfil\quad&#\hfil\cr
 internal/render&the engines, the job runner, the document walker\cr
 internal/htmldoc&parsing with shielded bodies, and DOM helpers\cr
 internal/cache&an LRU cache for remote sources\cr
 internal/server&routes, static files, and the per-route updaters\cr}}$$
-In the Lua original all this wiring was nginx's configuration file.
+A reader who wants to know how a figure gets drawn should go straight to
+|render|, where the real work is done, and come back to the others when it
+calls on them.
 
-@ The program is short enough to read straight through.
+@ The program is short enough to read straight through. Only its first
+statement looks out of place, and the next section explains it.
 @c
 package main
 
@@ -45,19 +52,20 @@ func main() {
 	@<Serve on |*addr| until interrupted@>
 }
 
-@ The call to |render.RunConfined| comes before anything else, because
-mpresty sometimes runs itself: to start an engine with its file reads
-confined, the renderer starts this program with the engine's arguments and a
-variable in its environment, and such a copy must confine itself and become
-the engine before it so much as looks at the command line. In an ordinary run
-the call returns at once.
+@ Why does |render.RunConfined| come before anything else? Because
+\.{mpresty} sometimes runs itself. An engine must not read files that are
+none of its business, and the way to arrange that is for the renderer to
+start a second copy of this program, with the engine's arguments and a
+variable in its environment. Such a copy has to give up its own rights and
+then become the engine, before it so much as looks at a command line that was
+never meant for it. In an ordinary run the call returns at once.
 
-Every flag has a default that suits the sample pages of the repository, so
-\.{./mpresty} alone, run from the top of a checkout, serves them on port
-8080. Zero means ``choose for me'' for both \.{-jobs} and \.{-cache}; the packages
-that receive those numbers know what to choose. Confinement is on by
-default; where the system cannot provide it, the renderer says so at startup
-and runs the engines without it.
+That leaves the command line proper. Every flag has a default that suits the
+sample pages of the repository, so \.{./mpresty} alone, run from the top of a
+checkout, serves them on port 8080. Zero means ``choose for me'' for both
+\.{-jobs} and \.{-cache}; the packages that receive those numbers know what
+to choose. Confinement is on by default; where the system cannot provide it,
+the renderer says so at startup and runs the engines without it.
 @<Parse the command line@>=
 var (
 	addr     = flag.String("addr", ":8080", "address to listen on")
@@ -82,9 +90,10 @@ if *verbose {
 log := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: level}))
 slog.SetDefault(log)
 
-@ The processor renders the graphics; the server routes requests to it.
-Each can fail at startup, the processor if it cannot create its work
-directory and the server if the root cannot be made absolute.
+@ The processor renders the graphics, and the server routes requests to it,
+so the one must exist before the other. Each can fail at startup: the
+processor if it cannot create its work directory, and the server if the root
+cannot be made absolute.
 @<Build the processor |proc| and the server |srv|@>=
 proc, err := render.New(render.Options{
 	Root:    *root,
@@ -103,20 +112,22 @@ if err != nil {
 	@<Stop with |err|@>
 }
 
-@ Every failure ends the same way. (Deferred calls are skipped by |os.Exit|,
-but none of them matter once the process is going away.)
+@ Every failure ends the same way, with a line in the log and a status that
+tells the shell. (Deferred calls are skipped by |os.Exit|, but none of them
+matter once the process is going away.)
 @<Stop with |err|@>=
 log.Error("mpresty stopped", "err", err)
 os.Exit(1)
 
-@ The \.{http.Server} gets a deadline for reading request headers, so that a
-client who opens a connection and then dawdles cannot hold it forever.
+@ What remains is to serve, and to stop gracefully. The server runs in a
+goroutine of its own, and |main| waits for whichever comes first: the server
+failing, say because the port is taken, or an interrupt or a termination
+signal, which is how \.{docker stop} asks a container to finish.
 
-The server runs in a goroutine of its own, and |main| waits for whichever
-comes first: the server failing, say because the port is taken, or an
-interrupt or a termination signal, which is how \.{docker stop} asks a
-container to finish. On a signal the server stops accepting connections and
-gives the requests in flight ten seconds to complete.
+The channel |errc| has room for one value, so that the goroutine can deliver
+its error and end even when |main| has stopped listening. And the server gets
+a deadline for reading request headers, lest a client who opens a connection
+and then dawdles hold it forever.
 @<Serve on |*addr| until interrupted@>=
 httpd := &http.Server{
 	Addr:              *addr,
@@ -135,9 +146,13 @@ if err != nil {
 	@<Stop with |err|@>
 }
 
-@ |ListenAndServe| always returns an error, and |ErrServerClosed| is the one
-that means a clean shutdown. That cannot arrive here before a signal does,
-but it costs nothing to treat it as success.
+@ On a signal the server stops accepting connections and gives the requests
+in flight ten seconds to complete. If they need longer, |Shutdown| gives up
+and returns an error, which ends the program like any other.
+
+The method |ListenAndServe| always returns an error, and |ErrServerClosed| is
+the one that means a clean shutdown. That cannot arrive here before a signal
+does, but it costs nothing to treat it as success.
 @<Wait for a failure or a signal, and set |err|@>=
 select {
 case err = <-errc:

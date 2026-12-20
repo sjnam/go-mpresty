@@ -3,27 +3,31 @@
 @i ../../limbo.gw
 
 @* Introduction.
-The OpenResty version of mpresty read its pages with {\it gumbo}, Google's
-HTML5 parser, through a Lua binding that offered a small DOM in the browser's
-image: |getElementsByTagName|, |textContent|, |setAttribute|, |serialize|.
-The \GO/ port reads them with the package \.{golang.org/x/net/html}, which
-parses as faithfully as gumbo did but leaves its tree bare: a |Node| has
-pointers to its parent, children and siblings, a slice of attributes, and
-nothing else. This package supplies the handful of helpers the renderer and
-the server need on top of it, so that neither of them has to import
-\.{x/net/html} itself.
+Reading an HTML page is a solved problem in \GO/, since there is a package
+for it, \.{golang.org/x/net/html}, that parses just as a browser does. But a
+browser would make a hash of our pages, because they have \MP/ in them. An HTML
+tokenizer takes \.{<} followed by a letter for the start of a tag. Give it
+$$\hbox{\.{<metapost>if a<b: draw z1--z2; fi</metapost><p>next</p>}}$$
+and it finds an element called \.{b:} whose attributes are \.{draw},
+\.{z1--z2;}, \.{fi<} and \.{metapost}. The end tag has been eaten as
+well, so the rest of the page is now inside the figure; and \MP/ is handed
+the text \.{if a}, followed by whatever text comes next on the page. The
+author has written a correct program, and gets an error about an incomplete
+|if|.
 
-It also solves a problem that gumbo never did, and that is the main reason it
-deserves a document of its own. An HTML5 tokenizer reads \.{<} followed by a
-letter as the start of a tag, so the \MP/ line
-$$\hbox{\.{if a<b: draw z1--z2; fi}}$$
-inside a \.{<metapost>} element loses everything from the \.{<} onward. The
-original mpresty inherited that from gumbo, and an author who compared two
-variables in a figure got a mysterious \MP/ error about an incomplete
-|if|. The part on parsing below tells how the bodies of graphics elements
-now reach the engine byte for byte.
+Preventing that is the main reason why this package exists, and the part on
+parsing below tells how the bodies of graphics elements reach the engine byte
+for byte.
 
-@ The skeleton of the package.
+@ The other reason is convenience. The parser leaves its tree bare: a |Node|
+has pointers to its parent, children and siblings, a slice of attributes, and
+nothing else. Programmers are used to more than that from the browser, where
+they may say |getElementsByTagName|, |textContent| or |setAttribute|. The
+renderer and the server need a handful of such helpers, and with them here,
+neither has to import \.{x/net/html} itself.
+
+@ So the skeleton of the package is little more than a list of functions:
+first the parsing, then walking the tree, then changing a node.
 @c
 package htmldoc
 
@@ -57,21 +61,29 @@ const (
 An HTML parser already knows elements whose content is not HTML. The body of
 a \.{<script>} or a \.{<style>} is {\it raw text\/}: the tokenizer stops
 looking for tags inside it until it meets the matching end tag. Graphics
-elements deserve the same treatment, but the tokenizer's list of raw text
-elements is fixed in the standard and in the code, and \.{<metapost>} is not
-on it.
+elements deserve the same treatment, but the list of raw text elements is
+fixed in the standard and in the code, and \.{<metapost>} is not on it.
 
-So |Parse| takes the names of the raw elements as an argument and does the
-shielding itself. Before parsing, each body is lifted out and replaced by an
-opaque token; after parsing, each token, now a text node in the tree, is
-replaced by the body it stands for. The token is a run of letters and digits,
-so neither the tokenizer nor the entity decoder can alter it on its way
-through the parser.
+One could ask the author to write \.{\&lt;} for every \.{<}, but then the
+source in the page would no longer be the source that \MP/ reads, and
+nobody could copy one to the other. One could also write a tokenizer, or
+patch theirs; that is a lot of code to maintain for the sake of one rule.
 
-A consequence is that entities inside a graphics element are no longer
-decoded, so a \MP/ author writes \.{\&}, not \.{\&amp;}. That is what an
-author would expect of source code anyway, and it is what the \.{<script>}
-analogy predicts.
+So |Parse| takes the names of the raw elements as an argument, and plays a
+trick on the parser. Before parsing, each body is lifted out and replaced by
+an opaque token; after parsing, each token, now a text node in the tree, is
+replaced by the body it stands for:
+$$\vbox{\halign{#\hfil\quad&\.{#}\hfil\cr
+the page&<metapost>if a<b: draw z1--z2; fi</metapost>\cr
+what is parsed&<metapost>mprestyrawX7Q...K20</metapost>\cr
+the text node&if a<b: draw z1--z2; fi\cr}}$$
+The trick works because a token is a run of letters and digits, so neither
+the tokenizer nor the entity decoder has any reason to touch it.
+
+A consequence is that entities inside a graphics element are not decoded, so
+a \MP/ author writes \.{\&}, not \.{\&amp;}. That is what an author would
+expect of source code anyway, and it is what the \.{<script>} analogy
+predicts.
 @<Functions@>=
 func Parse(r io.Reader, rawTags ...string) (*Node, error) {
 	b, err := io.ReadAll(r)
@@ -100,7 +112,15 @@ accepts \.{<MetaPost>} as HTML would. An element with an empty body, such as
 \.{<metapost src="tree.mp"></metapost>}, is left alone; there is nothing to
 protect.
 
-Every token begins with a prefix drawn at random for this call, followed by
+Everybody knows that HTML cannot be parsed with regular expressions, and this
+one has its limits too. An attribute value with a \.{>} in it hides the start
+tag, so that the body goes unshielded. And the expression knows nothing of
+context, so it also lifts a body out of an element that has been commented
+out, or that stands in a \.{<textarea>}; the next section does not find that
+token again, and it stays in the page. No engine ever sees such an element,
+so nothing is harmed but the comment.
+
+@ Every token begins with a prefix drawn at random for this call, followed by
 a serial number. The randomness is cheap insurance against a page that
 happens to contain a word looking like a token; a fixed prefix would make
 that a matter of luck, a fresh random one makes it a matter of probability
@@ -125,10 +145,11 @@ for _, tag := range rawTags {
 	})
 }
 
-@ Putting the bodies back is a walk over the text nodes. The parser hands a
-token back exactly as it received it, but I compare after trimming white
-space all the same, so that the restoration does not depend on the parser
-never merging a token with a neighbouring blank.
+@ Putting the bodies back is a walk over the text nodes, looking for those
+that hold a token and nothing else. The parser hands a token back exactly as
+it received it, but I compare after trimming white space all the same, so that
+the restoration does not depend on the parser never merging a token with a
+neighbouring blank.
 @<Put every body in |bodies| back into |doc|@>=
 Walk(doc, func(n *Node) {
 	if n.Type == TextNode {
@@ -158,10 +179,11 @@ func Walk(n *Node, fn func(*Node)) {
 	}
 }
 
-@ Gumbo's |getElementsByTagName| returned a live collection. Ours returns a
-snapshot, and that matters: the renderer rewrites the nodes it gets back,
-renaming a \.{<metapost>} to an \.{<img>}, and it would not do to have the
-collection change under its feet while it iterates.
+@ In a browser |getElementsByTagName| returns a live collection, which shrinks
+and grows as the document changes. Ours returns a snapshot, and that matters:
+the renderer rewrites the nodes it gets back, renaming a \.{<metapost>} to an
+\.{<img>}, and it would not do to have the collection change under its feet
+while it iterates.
 @<Functions@>=
 func Elements(n *Node, name string) []*Node {
 	var out []*Node
@@ -189,9 +211,9 @@ func TextContent(n *Node) string {
 
 @* Changing a node.
 Once its image is ready, a graphics node is turned into something else,
-usually an \.{<img>}. The helpers below do what the Lua updaters did through
-gumbo's DOM. Setting the text of a node replaces all of its children, exactly
-as assigning to |textContent| does in a browser.
+usually an \.{<img>}. The helpers below do the turning. Setting the text of a
+node replaces all of its children, exactly as assigning to |textContent| does
+in a browser.
 @<Functions@>=
 func SetTextContent(n *Node, s string) {
 	RemoveChildren(n)
@@ -199,7 +221,9 @@ func SetTextContent(n *Node, s string) {
 }
 
 @ Removing children one by one requires remembering the next sibling before
-the current child is cut loose, since |RemoveChild| clears its links.
+the current child is cut loose, since |RemoveChild| clears its links. The
+obvious loop, with \.{c = c.NextSibling} in its heading, would stop after the
+first child.
 @<Functions@>=
 func RemoveChildren(n *Node) {
 	for c := n.FirstChild; c != nil; {
@@ -209,17 +233,18 @@ func RemoveChildren(n *Node) {
 	}
 }
 
-@ The parser identifies a known element by its |atom| as well as by its name,
-and code that inspects the tree usually compares atoms, which are integers,
-rather than names. The serializer happens to go by the name alone, so a node
-whose two fields disagree would print correctly and still be a trap for the
-next reader of the tree. A new or renamed element therefore gets both fields
-set together; |atom.Lookup| yields zero for a name that is not standard HTML,
-which is just what the parser gives a custom element.
+@ The simplest way to put an image where the source was is to rename the
+node: it keeps its attributes and its place in the tree and merely becomes
+another kind of element.
 
-Renaming is the trick every Lua updater opened with,
-\.{node.localName = "img"}: the node keeps its attributes and its place in
-the tree and merely becomes another kind of element.
+There is one subtlety. The parser identifies a known element by its |atom| as
+well as by its name, and code that inspects the tree usually compares atoms,
+which are integers, rather than names. The serializer happens to go by the
+name alone, so a node whose two fields disagree would print correctly and
+still be a trap for the next reader of the tree. A new or renamed element
+therefore gets both fields set together; |atom.Lookup| yields zero for a name
+that is not standard HTML, which is just what the parser gives a custom
+element.
 @<Functions@>=
 func CreateElement(name string) *Node {
 	return &Node{Type: ElementNode, Data: name, DataAtom: atom.Lookup([]byte(name))}
@@ -255,7 +280,8 @@ func HasAttr(n *Node, key string) bool {
 }
 
 @ Setting keeps an attribute where it was if it is already there, so that
-the serialized markup changes as little as possible.
+the serialized markup changes as little as possible. Removing stops at the
+first match, since the parser never puts the same key on a node twice.
 @<Functions@>=
 func SetAttr(n *Node, key, val string) {
 	for i, a := range n.Attr {
@@ -278,11 +304,11 @@ func RemoveAttr(n *Node, key string) {
 
 @* Tests.
 \.{GTANGLE} writes these to \.{htmldoc\_test.go}. The first test is the
-reason the package exists. Each case is a fragment that broke the
-gumbo-based original, together with the text the \.{<metapost>} element
-must come back with: a comparison, a string containing \.{<}, an ampersand
-both bare and as an entity, \MP/'s inequality \.{<>}, and a body spread
-over several lines.
+reason the package exists. Each case is a fragment that an HTML parser would
+spoil, or might, together with the text the \.{<metapost>} element must come
+back with: a comparison, a string containing \.{<}, an ampersand both bare
+and as an entity, \MP/'s inequality \.{<>}, and a body spread over several
+lines.
 @(htmldoc_test.go@>=
 package htmldoc
 
@@ -307,7 +333,9 @@ func TestParseShieldsRawBodies(t *testing.T) {
 	}
 }
 
-@ @<Check that |c.in| parses...@>=
+@ The count of elements is checked too, for a figure that swallowed its own
+end tag could take the next one with it.
+@<Check that |c.in| parses...@>=
 doc, err := Parse(strings.NewReader(c.in), "metapost")
 if err != nil {
 	t.Fatalf("Parse(%q): %v", c.in, err)

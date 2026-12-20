@@ -3,8 +3,8 @@
 # committed; the Go files are generated here and in the Dockerfile.
 #
 # gtangle comes from go.mod's tool directive, so the version is pinned and
-# nothing but Go is needed to build. gweave and LuaTeX are needed only for
-# `make doc`.
+# nothing but Go is needed to build. gweave, and LuaTeX with luamplib, are
+# needed only for `make doc`.
 #
 #   make tangle   .gw -> .go and _test.go
 #   make doc      typeset each .gw as a .pdf next to it

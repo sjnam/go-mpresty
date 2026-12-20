@@ -1,15 +1,14 @@
 # go-mpresty
 
 A web server that turns MetaPost, Graphviz and TikZ source written inside an
-HTML page into SVG images. It is a Go port of
-[mpresty](https://github.com/sjnam/mpresty), which used OpenResty and Lua.
+HTML page into SVG images, when the page is served.
 
 ## Why
 
 Putting a geometric figure on a web page usually means a detour outside the
 page: write the source, run `mpost`, `dot` or `latex`, convert the output to
 an image format browsers understand, copy the file into the site, link it with
-`<img>`, and do it all again after every change. go-mpresty takes the detour
+`<img>`, and do it all again after every change. mpresty takes the detour
 away.
 
 - **Write the figure where it goes.** The source sits in the HTML page, or in
@@ -80,7 +79,9 @@ endfig;
   `\begin{document}` ... `\end{document}`.
 - Rendered images are reused as described above. Add `cache="no"` to an
   element to rebuild that image, or `?debug` to the page URL to rebuild them
-  all. Deleting `images/` is safe; its files are drawn again on demand.
+  all. Do so after changing a file that a source `input`s, since only the
+  source itself is checked for changes. Deleting `images/` is safe; its files
+  are drawn again on demand.
 - If a source fails to render, the engine log appears in place of the image.
 
 Run `./mpresty -h` for the server's options.
@@ -102,10 +103,10 @@ design.
 ```bash
 make tangle   # generate the Go files; do this first after cloning
 make test     # run the tests
-make doc      # typeset the programs as PDFs (needs gweave and LuaTeX)
+make doc      # typeset the programs as PDFs (needs gweave, LuaTeX and luamplib)
 make tidy     # use instead of `go mod tidy`, which can empty go.mod
 ```
 
 ## License
 
-Public domain, as the original.
+Public domain.
