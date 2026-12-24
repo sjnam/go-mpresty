@@ -93,16 +93,12 @@ func Parse(r io.Reader, rawTags ...string) (*Node, error) {
 	}
 	src := string(b)
 	var bodies []string
-	if len(rawTags) > 0 && strings.Contains(src, "<") {
-		@<Lift the body of every raw element out of |src| into |bodies|@>
-	}
+	if len(rawTags) > 0 && strings.Contains(src, "<") @<Lift the body of every raw element out of |src| into |bodies|@>
 	doc, err := html.Parse(strings.NewReader(src))
 	if err != nil {
 		return nil, err
 	}
-	if len(bodies) > 0 {
-		@<Put every body in |bodies| back into |doc|@>
-	}
+	if len(bodies) > 0 @<Put every body in |bodies| back into |doc|@>
 	return doc, nil
 }
 
@@ -126,22 +122,22 @@ replaced by its token.
 A custom element that closes itself, as in \.{<metapost src="tree.mp"/>}, is
 an ordinary start tag to an HTML parser, so it is one here.
 @<Lift the body of every raw element out of |src| into |bodies|@>=
-var out strings.Builder
-start, pos := 0, 0
-@<Draw a random |prefix| for the tokens@>
-z := html.NewTokenizer(strings.NewReader(src))
-for t := z.Next(); t != html.ErrorToken; t = z.Next() {
-	pos += len(z.Raw())
-	if t != html.StartTagToken && t != html.SelfClosingTagToken {
-		continue
+{
+	var out strings.Builder
+	start, pos := 0, 0
+	@<Draw a random |prefix| for the tokens@>
+	z := html.NewTokenizer(strings.NewReader(src))
+	for t := z.Next(); t != html.ErrorToken; t = z.Next() {
+		pos += len(z.Raw())
+		if t != html.StartTagToken && t != html.SelfClosingTagToken {
+			continue
+		}
+		name, _ := z.TagName()
+		if slices.Contains(rawTags, string(name)) @<Lift the body that begins at |pos|, up to the end tag of |name|@>
 	}
-	name, _ := z.TagName()
-	if slices.Contains(rawTags, string(name)) {
-		@<Lift the body that begins at |pos|, up to the end tag of |name|@>
-	}
+	out.WriteString(src[start:])
+	src = out.String()
 }
-out.WriteString(src[start:])
-src = out.String()
 
 @ The body ends where the body of a \.{<script>} would, at the first \.{</}
 followed by the name and then by a blank, a slash or a \.{>}. Here a regular
@@ -152,18 +148,20 @@ nothing to protect.
 
 The tokenizer must not see the body, so a new one takes over at the end tag.
 @<Lift the body that begins at |pos|, up to the end tag of |name|@>=
-endTag := regexp.MustCompile(`(?i)</` + regexp.QuoteMeta(string(name)) + `[\s/>]`)
-end := endTag.FindStringIndex(src[pos:])
-if end == nil || end[0] == 0 {
-	continue
+{
+	endTag := regexp.MustCompile(`(?i)</` + regexp.QuoteMeta(string(name)) + `[\s/>]`)
+	end := endTag.FindStringIndex(src[pos:])
+	if end == nil || end[0] == 0 {
+		continue
+	}
+	token := prefix + strconv.Itoa(len(bodies)) + "z"
+	bodies = append(bodies, token, src[pos:pos+end[0]])
+	out.WriteString(src[start:pos])
+	out.WriteString(token)
+	pos += end[0]
+	start = pos
+	z = html.NewTokenizer(strings.NewReader(src[pos:]))
 }
-token := prefix + strconv.Itoa(len(bodies)) + "z"
-bodies = append(bodies, token, src[pos:pos+end[0]])
-out.WriteString(src[start:pos])
-out.WriteString(token)
-pos += end[0]
-start = pos
-z = html.NewTokenizer(strings.NewReader(src[pos:]))
 
 @ A token is a prefix drawn at random for this call, a number, and the letter
 \.{z}. The number is the length of |bodies|, which holds tokens and bodies by
@@ -188,12 +186,14 @@ belong, as inside a \.{<select>}, and to join the texts around it. So the
 tokens are replaced wherever they occur in a text. A |strings.Replacer| does
 them all at once, and takes its pairs in just the form that |bodies| has.
 @<Put every body in |bodies| back into |doc|@>=
-restore := strings.NewReplacer(bodies...)
-Walk(doc, func(n *Node) {
-	if n.Type == TextNode {
-		n.Data = restore.Replace(n.Data)
-	}
-})
+{
+	restore := strings.NewReplacer(bodies...)
+	Walk(doc, func(n *Node) {
+		if n.Type == TextNode {
+			n.Data = restore.Replace(n.Data)
+		}
+	})
+}
 
 @ Serializing needs no help from us. The function is here only so that its
 callers can do without \.{x/net/html}. An earlier draft also had a
@@ -364,24 +364,24 @@ func TestParseShieldsRawBodies(t *testing.T) {
 			"\nbeginfig(1)\nendfig;\n",
 		},
 	}
-	for _, c := range cases {
-		@<Check that |c.in| parses to one \.{metapost} element holding |c.want|@>
-	}
+	for _, c := range cases @<Check that |c.in| parses to one \.{metapost} element holding |c.want|@>
 }
 
 @ The count of elements is checked too, for a figure that swallowed its own
 end tag could take the next one with it.
 @<Check that |c.in| parses...@>=
-doc, err := Parse(strings.NewReader(c.in), "metapost")
-if err != nil {
-	t.Fatalf("Parse(%q): %v", c.in, err)
-}
-els := Elements(doc, "metapost")
-if len(els) != 1 {
-	t.Fatalf("Parse(%q): got %d metapost elements, want 1", c.in, len(els))
-}
-if got := TextContent(els[0]); got != c.want {
-	t.Errorf("TextContent(%q) = %q, want %q", c.in, got, c.want)
+{
+	doc, err := Parse(strings.NewReader(c.in), "metapost")
+	if err != nil {
+		t.Fatalf("Parse(%q): %v", c.in, err)
+	}
+	els := Elements(doc, "metapost")
+	if len(els) != 1 {
+		t.Fatalf("Parse(%q): got %d metapost elements, want 1", c.in, len(els))
+	}
+	if got := TextContent(els[0]); got != c.want {
+		t.Errorf("TextContent(%q) = %q, want %q", c.in, got, c.want)
+	}
 }
 
 @ Shielding must not disturb what it does not shield: an empty graphics

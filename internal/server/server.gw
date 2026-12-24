@@ -372,9 +372,7 @@ import (
 func newServer(t *testing.T, files map[string]string) http.Handler {
 	t.Helper()
 	root := t.TempDir()
-	for name, body := range files {
-		@<Write |body| to |name| under |root|@>
-	}
+	for name, body := range files @<Write |body| to |name| under |root|@>
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	@<Let |proc| be a processor with the fake engine@>
 	s, err := New(root, proc, log)
@@ -386,12 +384,14 @@ func newServer(t *testing.T, files map[string]string) http.Handler {
 
 @ A name may contain directories, which are made on the way.
 @<Write |body| to |name| under |root|@>=
-full := filepath.Join(root, filepath.FromSlash(name))
-if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
-	t.Fatal(err)
-}
-if err := os.WriteFile(full, []byte(body), 0o644); err != nil {
-	t.Fatal(err)
+{
+	full := filepath.Join(root, filepath.FromSlash(name))
+	if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(full, []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
 }
 
 @ The fake claims the element \.{<fake>} and the extension \.{.txt}, and its

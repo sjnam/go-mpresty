@@ -189,17 +189,9 @@ var content, cmd, uri string
 var err error
 @<Decide whether |node| may use the cache@>
 @<Get the graphics source of |node| into |content|@>
-if err == nil {
-	@<Choose the command |cmd|, if |r| allows it@>
-}
-if err == nil {
-	@<Make sure the SVG for |content| exists, and set |uri|@>
-}
-if err != nil {
-	@<Show |err| in red where the image would have been@>
-} else {
-	@<Rewrite |node| with the updater for its tag@>
-}
+if err == nil @<Choose the command |cmd|, if |r| allows it@>
+if err == nil @<Make sure the SVG for |content| exists, and set |uri|@>
+if err != nil @<Show |err| in red where the image would have been@>@/ else @<Rewrite |node| with the updater for its tag@>
 
 @ @<Types and constants@>=
 type job struct {
@@ -234,9 +226,7 @@ if err := os.WriteFile(filepath.Join(dir, fname+"."+r.Ext), []byte(text), 0o644)
 	return nil, err
 }
 @<Set |env|, the engine's environment@>
-for _, argv := range r.Command(cmd, fname) {
-	@<Run |argv| in |dir|@>
-}
+for _, argv := range r.Command(cmd, fname) @<Run |argv| in |dir|@>
 @<Move the SVG out of |dir|@>
 
 @ An engine must never wait on a terminal, so its standard input is empty; and
@@ -245,16 +235,16 @@ the log a human will want to read. The program is |argv[0]|, unless the
 engines are confined, and then the fourth repair will have its way with |name|
 and |args|.
 @<Run |argv| in |dir|@>=
-name, args := argv[0], argv[1:]
-@<Let |name| and |args| run |argv| confined, if possible@>
-c := exec.CommandContext(ctx, name, args...)
-c.Env = env
-c.Dir = dir
-c.Stdin = nil
-var out bytes.Buffer
-c.Stdout, c.Stderr = &out, &out
-if err := c.Run(); err != nil {
-	@<Return an error that tells why |argv| failed@>
+{
+	name, args := argv[0], argv[1:]
+	@<Let |name| and |args| run |argv| confined, if possible@>
+	c := exec.CommandContext(ctx, name, args...)
+	c.Env = env
+	c.Dir = dir
+	c.Stdin = nil
+	var out bytes.Buffer
+	c.Stdout, c.Stderr = &out, &out
+	if err := c.Run(); err != nil @<Return an error that tells why |argv| failed@>
 }
 
 @ The engine starts with the environment of the server. Two of the repairs
@@ -372,10 +362,10 @@ func (p *Processor) rendered(fname string) bool {
 @ With that, the first repair is one |if|. On the benchmark page it makes the
 difference between seconds and thousandths of a second.
 @<Make sure the SVG for |content| exists, and set |uri|@>=
-@<Dress |content| as |text|, and compute its name |fname|@>
-uri = path.Join("/", p.opts.WorkDir, fname+".svg")
-if !useCache || !p.rendered(fname) {
-	@<Draw |text|, unless somebody else is drawing it already@>
+{
+	@<Dress |content| as |text|, and compute its name |fname|@>
+	uri = path.Join("/", p.opts.WorkDir, fname+".svg")
+	if !useCache || !p.rendered(fname) @<Draw |text|, unless somebody else is drawing it already@>
 }
 
 @ When is |useCache| false? When somebody wants the picture drawn afresh, say
@@ -545,15 +535,17 @@ back to the group, where one of those who remain becomes the first caller and
 draws the circle from the beginning. The loop ends, because every further
 round needs another reader to leave.
 @<Draw |text|, unless somebody else is drawing it already@>=
-for {
-	_, err, _ = p.group.Do(fname, func() (any, error) {
-		if useCache && p.rendered(fname) {
-			return nil, nil
+{
+	for {
+		_, err, _ = p.group.Do(fname, func() (any, error) {
+			if useCache && p.rendered(fname) {
+				return nil, nil
+			}
+			@<Run |r| on |text| and keep the SVG@>
+		})
+		if !errors.Is(err, context.Canceled) || ctx.Err() != nil {
+			break
 		}
-		@<Run |r| on |text| and keep the SVG@>
-	})
-	if !errors.Is(err, context.Canceled) || ctx.Err() != nil {
-		break
 	}
 }
 
@@ -577,14 +569,16 @@ Only one thing is a reason to abandon the whole page, and that is a reader who
 has gone away. The context |ctx| of the request is then cancelled; the
 goroutine returns the error to the |errgroup|, which stops the others.
 @<Show |err| in red where the image would have been@>=
-if ctx.Err() != nil {
-	return ctx.Err()
+{
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	p.opts.Logger.Error("render failed", "tag", r.Tag, "uri", req.BaseURI, "err", err)
+	htmldoc.Rename(node, "pre")
+	htmldoc.SetTextContent(node, err.Error())
+	htmldoc.SetAttr(node, "style", "color:red")
+	htmldoc.RemoveAttr(node, "width")
 }
-p.opts.Logger.Error("render failed", "tag", r.Tag, "uri", req.BaseURI, "err", err)
-htmldoc.Rename(node, "pre")
-htmldoc.SetTextContent(node, err.Error())
-htmldoc.SetAttr(node, "style", "color:red")
-htmldoc.RemoveAttr(node, "width")
 
 @ The message must help. Among much else \MP/ writes
 $$\vbox{\halign{\.{#}\hfil\cr
@@ -595,12 +589,14 @@ which shows that it took \.{drow} for a variable. (It counts the three lines
 of our preamble, so authors have to subtract.) The error therefore says which
 program failed, and how, and then lets the program speak for itself.
 @<Return an error that tells why |argv| failed@>=
-if ctx.Err() != nil {
-	return nil, fmt.Errorf("%s: %w", argv[0], ctx.Err())
+{
+	if ctx.Err() != nil {
+		return nil, fmt.Errorf("%s: %w", argv[0], ctx.Err())
+	}
+	diag := out.String()
+	@<Trim |diag| to the part worth showing@>
+	return nil, fmt.Errorf("%s: %w\n%s", argv[0], err, diag)
 }
-diag := out.String()
-@<Trim |diag| to the part worth showing@>
-return nil, fmt.Errorf("%s: %w\n%s", argv[0], err, diag)
 
 @ A log can be long, and \MP/ and \TeX\ report the actual error near its
 end, so I keep the last thirty lines. Some engines say nothing on their output
@@ -744,9 +740,7 @@ func RunConfined() {
 	if err == nil {
 		err = confine(readable)
 	}
-	if err == nil && len(argv) == 0 {
-		@<Probe whether the confined process can read |readable|@>
-	}
+	if err == nil && len(argv) == 0 @<Probe whether the confined process can read |readable|@>
 	if err == nil {
 		err = syscall.Exec(path, argv, os.Environ())
 	}
@@ -758,13 +752,15 @@ func RunConfined() {
 the rights it was promised. An error is left in |err|, for |RunConfined| to
 report.
 @<Probe whether the confined process can read |readable|@>=
-for _, dir := range readable {
-	if _, err = os.ReadDir(dir); err != nil {
-		break
+{
+	for _, dir := range readable {
+		if _, err = os.ReadDir(dir); err != nil {
+			break
+		}
 	}
-}
-if err == nil {
-	os.Exit(0)
+	if err == nil {
+		os.Exit(0)
+	}
 }
 
 @ The probe can fail for three reasons: the system is not Linux, the kernel
@@ -777,20 +773,22 @@ engines could not even read their own source. Rather than break the server,
 \.{mpresty} then runs the engines unconfined and says so at startup. On a Linux
 host, or with the pages copied into the image, the probe succeeds.
 @<Check that the engines can be confined, and set |p.self|@>=
-self, err := os.Executable()
-if err == nil {
-	probe := exec.Command(self)
-	probe.Env = append(os.Environ(), confineEnv+"="+root)
-	var out bytes.Buffer
-	probe.Stdout, probe.Stderr = &out, &out
-	if err = probe.Run(); err != nil {
-		err = fmt.Errorf("%w: %s", err, strings.TrimSpace(out.String()))
+{
+	self, err := os.Executable()
+	if err == nil {
+		probe := exec.Command(self)
+		probe.Env = append(os.Environ(), confineEnv+"="+root)
+		var out bytes.Buffer
+		probe.Stdout, probe.Stderr = &out, &out
+		if err = probe.Run(); err != nil {
+			err = fmt.Errorf("%w: %s", err, strings.TrimSpace(out.String()))
+		}
 	}
-}
-if err == nil {
-	p.self = self
-} else {
-	p.opts.Logger.Warn("engines run unconfined and may read any file the server can", "err", err)
+	if err == nil {
+		p.self = self
+	} else {
+		p.opts.Logger.Warn("engines run unconfined and may read any file the server can", "err", err)
+	}
 }
 
 @ The confinement itself is Linux code, so \.{GTANGLE} writes it to a file of
@@ -818,9 +816,7 @@ const confineRights = unix.LANDLOCK_ACCESS_FS_READ_FILE | unix.LANDLOCK_ACCESS_F
 
 func confine(readable []string) error {
 	@<Create an empty ruleset with the descriptor |fd|@>
-	for _, name := range append(systemReadable, readable...) {
-		@<Let the engine read beneath |name|, if it exists@>
-	}
+	for _, name := range append(systemReadable, readable...) @<Let the engine read beneath |name|, if it exists@>
 	@<Apply the ruleset |fd| to this thread@>
 	return nil
 }
@@ -851,21 +847,23 @@ exist on this system is simply skipped. A rule for a single file may grant only
 the rights that make sense for a file; listing it is not one of them.
 
 @<Let the engine read beneath |name|, if it exists@>=
-f, err := unix.Open(name, unix.O_PATH|unix.O_CLOEXEC, 0)
-if err != nil {
-	continue
-}
-rights := uint64(confineRights)
-var st unix.Stat_t
-if unix.Fstat(f, &st) == nil && st.Mode&unix.S_IFMT != unix.S_IFDIR {
-	rights = unix.LANDLOCK_ACCESS_FS_READ_FILE
-}
-rule := unix.LandlockPathBeneathAttr{Allowed_access: rights, Parent_fd: int32(f)}
-_, _, errno := unix.Syscall6(unix.SYS_LANDLOCK_ADD_RULE, fd,
-	unix.LANDLOCK_RULE_PATH_BENEATH, uintptr(unsafe.Pointer(&rule)), 0, 0, 0)
-unix.Close(f)
-if errno != 0 {
-	return errno
+{
+	f, err := unix.Open(name, unix.O_PATH|unix.O_CLOEXEC, 0)
+	if err != nil {
+		continue
+	}
+	rights := uint64(confineRights)
+	var st unix.Stat_t
+	if unix.Fstat(f, &st) == nil && st.Mode&unix.S_IFMT != unix.S_IFDIR {
+		rights = unix.LANDLOCK_ACCESS_FS_READ_FILE
+	}
+	rule := unix.LandlockPathBeneathAttr{Allowed_access: rights, Parent_fd: int32(f)}
+	_, _, errno := unix.Syscall6(unix.SYS_LANDLOCK_ADD_RULE, fd,
+		unix.LANDLOCK_RULE_PATH_BENEATH, uintptr(unsafe.Pointer(&rule)), 0, 0, 0)
+	unix.Close(f)
+	if errno != 0 {
+		return errno
+	}
 }
 
 @ The places every engine may read are the system's programs and libraries,
@@ -904,11 +902,7 @@ just as well be an \.{<img>}:
 $$\hbox{\.{<img src="/source/tree.mp" width="200">}}$$
 The file may be one of our own, or it may be on another site.
 @<Read the source named |src| into |content|@>=
-if strings.HasPrefix(src, "http://") || strings.HasPrefix(src, "https://") {
-	@<Fetch the remote source |src| into |content|@>
-} else {
-	@<Read the local source |src| into |content|@>
-}
+if strings.HasPrefix(src, "http://") || strings.HasPrefix(src, "https://") @<Fetch the remote source |src| into |content|@>@/ else @<Read the local source |src| into |content|@>
 
 @ A local source is named by a URI, as anything in a page is. One could get it
 by asking our own server for it over HTTP, and would then be sure never to see
@@ -916,13 +910,15 @@ more than the server gives away. Reading the file system directly is much
 cheaper, but the confinement must now be done by hand, and that is the
 business of |resolve|.
 @<Read the local source |src| into |content|@>=
-var name string
-if name, err = p.resolve(src, base); err == nil {
-	var b []byte
-	if b, err = os.ReadFile(name); err == nil {
-		content = string(b)
-	} else {
-		err = fmt.Errorf("read %s: %w", src, err)
+{
+	var name string
+	if name, err = p.resolve(src, base); err == nil {
+		var b []byte
+		if b, err = os.ReadFile(name); err == nil {
+			content = string(b)
+		} else {
+			err = fmt.Errorf("read %s: %w", src, err)
+		}
 	}
 }
 
@@ -963,15 +959,17 @@ on every view, even though the SVG itself is long since on disk: the name of
 the SVG depends on the source, so the source is needed even to find out that
 nothing needs to be done.
 @<Fetch the remote source |src| into |content|@>=
-key := "src:" + src
-hit := false
-if useCache {
-	content, hit = p.opts.Cache.Get(key)
-}
-if !hit {
-	@<Download |src| into |content|@>
-	if err == nil {
-		p.opts.Cache.Set(key, content)
+{
+	key := "src:" + src
+	hit := false
+	if useCache {
+		content, hit = p.opts.Cache.Get(key)
+	}
+	if !hit {
+		@<Download |src| into |content|@>
+		if err == nil {
+			p.opts.Cache.Set(key, content)
+		}
 	}
 }
 
@@ -1035,10 +1033,12 @@ its word. Our commands are lists of arguments that run without a shell, so
 whatever is in \.{cmd} can be no more than one word. Still, \.{rm} is one
 word. So the command must be the renderer's default or on its list.
 @<Choose the command |cmd|, if |r| allows it@>=
-cmd = htmldoc.AttrOr(node, "cmd", r.Cmd)
-htmldoc.RemoveAttr(node, "cmd")
-if cmd != r.Cmd && !slices.Contains(r.Commands, cmd) {
-	err = fmt.Errorf("%s: command %q is not allowed", r.Tag, cmd)
+{
+	cmd = htmldoc.AttrOr(node, "cmd", r.Cmd)
+	htmldoc.RemoveAttr(node, "cmd")
+	if cmd != r.Cmd && !slices.Contains(r.Commands, cmd) {
+		err = fmt.Errorf("%s: command %q is not allowed", r.Tag, cmd)
+	}
 }
 
 @ @<Fields of |Options|@>=
@@ -1150,14 +1150,16 @@ failing both, |DefaultUpdateNode|, which made an \.{<img>} of our circle. The
 source text is gone from the node by then, so that an updater that wants to
 show it must put it back from |content|.
 @<Rewrite |node| with the updater for its tag@>=
-htmldoc.RemoveChildren(node)
-update := DefaultUpdateNode
-if fn := req.Updaters.ByTag[r.Tag]; fn != nil {
-	update = fn
-} else if req.Updaters.Default != nil {
-	update = req.Updaters.Default
+{
+	htmldoc.RemoveChildren(node)
+	update := DefaultUpdateNode
+	if fn := req.Updaters.ByTag[r.Tag]; fn != nil {
+		update = fn
+	} else if req.Updaters.Default != nil {
+		update = req.Updaters.Default
+	}
+	update(doc, node, uri, content)
 }
-update(doc, node, uri, content)
 
 @* The constructor.
 Now all the fields are on the table, and |New| can fill them in. What is left to
@@ -1181,9 +1183,7 @@ func New(opts Options) (*Processor, error) {
 	if err := os.MkdirAll(p.tmpDir, 0o755); err != nil {
 		return nil, err
 	}
-	if opts.Confine {
-		@<Check that the engines can be confined, and set |p.self|@>
-	}
+	if opts.Confine @<Check that the engines can be confined, and set |p.self|@>
 	@<Register the renderers of |opts| with |p|@>
 	return p, nil
 }

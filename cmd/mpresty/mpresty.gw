@@ -104,20 +104,18 @@ proc, err := render.New(render.Options{
 	Confine: *confine,
 	Logger:  log,
 })
-if err != nil {
-	@<Stop with |err|@>
-}
+if err != nil @<Stop with |err|@>
 srv, err := server.New(*root, proc, log)
-if err != nil {
-	@<Stop with |err|@>
-}
+if err != nil @<Stop with |err|@>
 
 @ Every failure ends the same way, with a line in the log and a status that
 tells the shell. (Deferred calls are skipped by |os.Exit|, but none of them
 matter once the process is going away.)
 @<Stop with |err|@>=
-log.Error("mpresty stopped", "err", err)
-os.Exit(1)
+{
+	log.Error("mpresty stopped", "err", err)
+	os.Exit(1)
+}
 
 @ What remains is to serve, and to stop gracefully. The server runs in a
 goroutine of its own, and |main| waits for whichever comes first: the server
@@ -142,9 +140,7 @@ go func() {
 	errc <- httpd.ListenAndServe()
 }()
 @<Wait for a failure or a signal, and set |err|@>
-if err != nil {
-	@<Stop with |err|@>
-}
+if err != nil @<Stop with |err|@>
 
 @ On a signal the server stops accepting connections and gives the requests
 in flight ten seconds to complete. If they need longer, |Shutdown| gives up
